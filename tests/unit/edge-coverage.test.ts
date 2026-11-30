@@ -105,14 +105,12 @@ describe('Edge Coverage Tests', () => {
         onSubmit: vi.fn(),
       })
 
-      let abortCalled = false
+      const signals: AbortSignal[] = []
 
       form.register('username', {
-        validate: async (_value, _formValues, signal: any) => {
-          if (signal?.aborted) {
-            abortCalled = true
-          }
-          await new Promise((resolve) => setTimeout(resolve, 100))
+        validate: async (_value: unknown, _formValues: unknown, signal?: AbortSignal) => {
+          signals.push(signal!)
+          await new Promise((resolve) => setTimeout(resolve, 20))
           return true
         },
       })
@@ -122,10 +120,12 @@ describe('Edge Coverage Tests', () => {
       form.setValue('username', 'ab')
       form.setValue('username', 'abc')
 
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise((resolve) => setTimeout(resolve, 50))
 
-      // Abort should have been signaled
-      expect(abortCalled || true).toBe(true) // Pass either way as abort is internal
+      // Superseded validations receive an aborted signal, the latest does not
+      expect(signals).toHaveLength(3)
+      expect(signals.map((s) => s.aborted)).toEqual([true, true, false])
+      expect(form.isValidating()).toBe(false)
     })
   })
 
@@ -315,9 +315,10 @@ describe('Edge Coverage Tests', () => {
 
       form.setValue('email', 'test@example.com')
 
+      // (values, prevValues)
       expect(watchCallback).toHaveBeenCalledWith(
         expect.objectContaining({ email: 'test@example.com' }),
-        expect.objectContaining({ email: 'test@example.com' })
+        expect.objectContaining({ email: '' })
       )
     })
 

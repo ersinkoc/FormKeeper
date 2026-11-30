@@ -1,75 +1,116 @@
 /**
  * Vue Adapter
  * Composables for Vue 3 integration
+ *
+ * State is exposed as (shallow) refs that are replaced on every
+ * `state-change` event of the form. All subscriptions are removed when the
+ * calling component / effect scope is disposed. The form context uses
+ * Vue's provide/inject (no global state, so it is safe for SSR).
  * @packageDocumentation
  */
 
-import { ref, computed, onUnmounted, type Ref, type ComputedRef } from 'vue'
+import {
+  computed,
+  shallowRef,
+  provide,
+  inject,
+  getCurrentScope,
+  getCurrentInstance,
+  onScopeDispose,
+  type InjectionKey,
+  type Ref,
+  type ComputedRef,
+} from 'vue'
 import { createForm, type Form } from '../../create-form'
 import type {
   FormOptions,
   FieldValues,
   ValidationRules,
   FormState,
-  FieldArrayReturn,
+  FieldArrayItem,
+  FieldArrayOptions,
   WatchCallback,
+  Unsubscribe,
 } from '../../types'
 
 /**
+ * Injection key of the form context
+ */
+export const FORM_CONTEXT_KEY: InjectionKey<Form<any>> = Symbol('formkeeper-form')
+
+// Forms created/provided by a component, so composables called later in the
+// same `setup()` find them (Vue's inject() only sees ancestors' provides)
+const ownForms = new WeakMap<object, Form<any>>()
+
+function attachToComponent(form: Form<any>): void {
+  const instance = getCurrentInstance()
+  if (!instance) return
+  ownForms.set(instance, form)
+  provide(FORM_CONTEXT_KEY, form)
+}
+
+function onDispose(fn: () => void): void {
+  if (getCurrentScope()) onScopeDispose(fn)
+}
+
+function readState<TValues extends FieldValues>(form: Form<TValues>): FormState<TValues> {
+  return {
+    values: form.getValues(),
+    errors: form.getErrors(),
+    touched: form.getTouched(),
+    dirty: form.getDirty(),
+    isValid: form.isValid(),
+    isSubmitting: form.isSubmitting(),
+    isSubmitSuccessful: form.isSubmitSuccessful(),
+    submitCount: form.getSubmitCount(),
+  }
+}
+
+/**
  * useForm composable
+ * Creates a form and exposes its state as refs. The form is destroyed when
+ * the calling component (or effect scope) is disposed.
+ * @param options - Form options
+ * @returns Form methods and reactive state
  */
 export function useForm<TValues extends FieldValues = FieldValues>(
   options: FormOptions<TValues>
 ) {
   const form = createForm(options)
+  const initial = readState(form)
+
+  // Available to useField()/useWatch()/... in this component and its children
+  attachToComponent(form)
 
   // Reactive state
-  const values = ref(form.getValues()) as Ref<TValues>
-  const errors = ref(form.getErrors())
-  const touched = ref(form.getTouched())
-  const dirty = ref(form.getDirty())
-  const isValid = ref(form.isValid())
-  const isSubmitting = ref(form.isSubmitting())
-  const isSubmitSuccessful = ref(form.isSubmitSuccessful())
-  const submitCount = ref(form.getSubmitCount())
+  const values = shallowRef(initial.values) as Ref<TValues>
+  const errors = shallowRef(initial.errors)
+  const touched = shallowRef(initial.touched)
+  const dirty = shallowRef(initial.dirty)
+  const isValid = shallowRef(initial.isValid)
+  const isSubmitting = shallowRef(initial.isSubmitting)
+  const isSubmitSuccessful = shallowRef(initial.isSubmitSuccessful)
+  const submitCount = shallowRef(initial.submitCount)
 
-  // Subscribe to changes
-  form.on('change', () => {
-    values.value = form.getValues()
-    dirty.value = form.getDirty()
+  form.on('state-change', (event) => {
+    const state = event.state
+    values.value = state.values
+    errors.value = state.errors
+    touched.value = state.touched
+    dirty.value = state.dirty
+    isValid.value = state.isValid
+    isSubmitting.value = state.isSubmitting
+    isSubmitSuccessful.value = state.isSubmitSuccessful
+    submitCount.value = state.submitCount
   })
 
-  form.on('blur', () => {
-    touched.value = form.getTouched()
-  })
-
-  form.on('validate', () => {
-    errors.value = form.getErrors()
-    isValid.value = form.isValid()
-  })
-
-  form.on('submit', () => {
-    isSubmitting.value = true
-  })
-
-  form.on('submit-success', () => {
-    isSubmitting.value = false
-    isSubmitSuccessful.value = true
-    submitCount.value = form.getSubmitCount()
-  })
-
-  form.on('submit-error', () => {
-    isSubmitting.value = false
-  })
-
-  // Cleanup
-  onUnmounted(() => {
-    form.destroy()
-  })
+  // Cleanup (destroy also removes every listener of this form)
+  onDispose(() => form.destroy())
 
   return {
     // Form methods
     register: form.register.bind(form),
+    unregister: form.unregister.bind(form),
     setValue: form.setValue.bind(form),
     setValues: form.setValues.bind(form),
     getValues: form.getValues.bind(form),
@@ -102,46 +143,69 @@ export function useForm<TValues extends FieldValues = FieldValues>(
 }
 
 /**
- * useField composable
+ * Provide a form to descendant components (call inside `setup()`)
+ * @param form - Form instance
  */
-export function useField(name: string, rules?: ValidationRules) {
-  const form = (globalThis as any).__VUE_FORM_CONTEXT__ as Form<any> | undefined
+export function provideForm<TValues extends FieldValues>(
+  form: Form<TValues> | { form: Form<TValues> }
+): void {
+  const instance = 'form' in form && typeof (form as any).on !== 'function' ? form.form : (form as Form<TValues>)
+  if (getCurrentInstance()) {
+    attachToComponent(instance)
+  } else {
+    provide(FORM_CONTEXT_KEY, instance)
+  }
+}
+
+/**
+ * Inject the form provided by an ancestor (call inside `setup()`)
+ * @returns Form instance
+ */
+export function injectForm<TValues extends FieldValues = FieldValues>(): Form<TValues> {
+  const instance = getCurrentInstance()
+  const form = instance
+    ? (ownForms.get(instance) ?? inject(FORM_CONTEXT_KEY, null))
+    : null
 
   if (!form) {
-    throw new Error('useField must be used within a form context')
+    throw new Error('injectForm must be used within a form provider')
   }
 
-  const value = ref(form.getValues(name as any))
-  const error = ref(form.getError(name as any))
-  const touched = ref(form.isTouched(name as any))
-  const dirty = ref(form.isDirty(name as any))
-  const validating = ref(form.isFieldValidating(name))
+  return form as Form<TValues>
+}
 
-  // Subscribe to field changes
-  form.on('change', (event) => {
-    if (event.name === name) {
-      value.value = event.value
-      dirty.value = form.isDirty(name as any)
-    }
-  })
+/**
+ * useField composable
+ * @param name - Field name
+ * @param rules - Validation rules
+ * @param form - Form instance (defaults to the injected form)
+ * @returns Field state refs and methods
+ */
+export function useField(name: string, rules?: ValidationRules, form?: Form<any>) {
+  const target = form ?? injectFormOrThrow('useField must be used within a form context')
 
-  form.on('blur', (event) => {
-    if (event.name === name) {
-      touched.value = true
-    }
-  })
-
-  form.on('validate', () => {
-    error.value = form.getError(name as any)
-  })
+  const value = shallowRef(target.getValues(name as any))
+  const error = shallowRef(target.getError(name as any))
+  const touched = shallowRef(target.isTouched(name as any))
+  const dirty = shallowRef(target.isDirty(name as any))
+  const validating = shallowRef(target.isFieldValidating(name))
 
   // Register field
-  const registration = form.register(name, rules)
+  const registration = target.register(name, rules)
 
-  onUnmounted(() => {
-    const options = form.getOptions()
-    if (options.shouldUnregister) {
-      form.unregister(name)
+  const off = target.on('state-change', () => {
+    const nextValue = target.getValues(name as any)
+    if (!Object.is(nextValue, value.value)) value.value = nextValue
+    error.value = target.getError(name as any)
+    touched.value = target.isTouched(name as any)
+    dirty.value = target.isDirty(name as any)
+    validating.value = target.isFieldValidating(name)
+  })
+
+  onDispose(() => {
+    off()
+    if (target.getOptions().shouldUnregister) {
+      target.unregister(name)
     }
   })
 
@@ -153,35 +217,23 @@ export function useField(name: string, rules?: ValidationRules) {
     dirty,
     validating,
     invalid: computed(() => !!error.value),
-    setValue: (val: any) => form.setValue(name as any, val),
-    setError: (err: string) => form.setError(name as any, err),
-    clearError: () => form.clearError(name as any),
-    setTouched: (val?: boolean) => form.setTouched(name as any, val),
+    setValue: (val: any) => target.setValue(name as any, val),
+    setError: (err: string) => target.setError(name as any, err),
+    clearError: () => target.clearError(name as any),
+    setTouched: (val?: boolean) => target.setTouched(name as any, val),
+  }
+}
+
+function injectFormOrThrow(message: string): Form<any> {
+  try {
+    return injectForm()
+  } catch {
+    throw new Error(message)
   }
 }
 
 /**
- * provideForm - Provide form instance to child components
- */
-export function provideForm<TValues extends FieldValues>(form: Form<TValues>) {
-  ;(globalThis as any).__VUE_FORM_CONTEXT__ = form
-}
-
-/**
- * injectForm - Inject form instance from parent
- */
-export function injectForm<TValues extends FieldValues = FieldValues>(): Form<TValues> {
-  const form = (globalThis as any).__VUE_FORM_CONTEXT__ as Form<TValues> | undefined
-
-  if (!form) {
-    throw new Error('injectForm must be used within a form provider')
-  }
-
-  return form
-}
-
-/**
- * useWatch composable
+ * Watch a field value
  */
 export function useWatch<TValue = any>(name: string): ComputedRef<TValue>
 export function useWatch<TValue = any>(
@@ -195,51 +247,81 @@ export function useWatch<TValue = any>(
   const form = injectForm()
 
   if (typeof nameOrCallback === 'string' && !callback) {
-    const value = ref(form.getValues(nameOrCallback as any))
+    const name = nameOrCallback
+    const value = shallowRef(form.getValues(name as any))
 
-    form.on('change', (event) => {
-      if (event.name === nameOrCallback) {
-        value.value = event.value
-      }
+    const off = form.on('state-change', () => {
+      value.value = form.getValues(name as any)
     })
+    onDispose(off)
 
     return computed(() => value.value)
   }
 
+  let off: Unsubscribe | undefined
   if (typeof nameOrCallback === 'string' && callback) {
-    form.watch(nameOrCallback as any, callback)
-    return
+    off = form.watch(nameOrCallback as any, callback)
+  } else if (typeof nameOrCallback === 'function') {
+    off = form.watch(nameOrCallback as WatchCallback<any>)
   }
+  if (off) onDispose(off)
 }
 
 /**
- * useFormState composable
+ * Subscribe to the injected form's state
+ * @returns Ref holding the current form state
  */
-export function useFormState<TValues extends FieldValues = FieldValues>() {
+export function useFormState<TValues extends FieldValues = FieldValues>(): Ref<FormState<TValues>> {
   const form = injectForm<TValues>()
 
-  const state = ref<FormState<TValues>>({
-    values: form.getValues(),
-    errors: form.getErrors(),
-    touched: form.getTouched(),
-    dirty: form.getDirty(),
-    isValid: form.isValid(),
-    isSubmitting: form.isSubmitting(),
-    isSubmitSuccessful: form.isSubmitSuccessful(),
-    submitCount: form.getSubmitCount(),
-  })
+  const state = shallowRef<FormState<TValues>>(readState(form))
 
-  form.on('state-change', (event: any) => {
-    state.value = event.state
+  const off = form.on('state-change', (event) => {
+    state.value = event.state as FormState<TValues>
   })
+  onDispose(off)
 
   return state
 }
 
 /**
- * useFieldArray composable
+ * Vue field array: `fields` is a ref that follows every operation
  */
-export function useFieldArray(name: string): FieldArrayReturn<any, any> {
+export interface VueFieldArrayReturn {
+  fields: Ref<FieldArrayItem[]>
+  append: (value: any, options?: FieldArrayOptions) => void
+  prepend: (value: any, options?: FieldArrayOptions) => void
+  insert: (index: number, value: any, options?: FieldArrayOptions) => void
+  remove: (index?: number | number[]) => void
+  swap: (indexA: number, indexB: number) => void
+  move: (from: number, to: number) => void
+  update: (index: number, value: any) => void
+  replace: (values: any[]) => void
+}
+
+/**
+ * Manage an array field of the injected form
+ * @param name - Array field name
+ */
+export function useFieldArray(name: string): VueFieldArrayReturn {
   const form = injectForm()
-  return form.useFieldArray(name)
+  const array = form.useFieldArray(name)
+  const fields = shallowRef(array.fields)
+
+  const off = form.on('state-change', () => {
+    fields.value = array.fields
+  })
+  onDispose(off)
+
+  return {
+    fields,
+    append: array.append,
+    prepend: array.prepend,
+    insert: array.insert,
+    remove: array.remove,
+    swap: array.swap,
+    move: array.move,
+    update: array.update,
+    replace: array.replace,
+  }
 }

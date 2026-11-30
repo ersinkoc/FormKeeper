@@ -142,13 +142,11 @@ Manage dynamic field arrays:
 ```typescript
 import { useFieldArray } from '@oxog/formkeeper/react'
 
-const { fields, append, remove } = useFieldArray({
-  form,
-  name: 'todos'
-})
+// inside a component rendered within <FormProvider form={form}>
+const { fields, append, remove } = useFieldArray('todos')
 
 fields.map((field, index) => (
-  <input {...form.register(`todos.${index}.text`)} />
+  <input key={field.id} {...form.register(`todos.${index}.text`)} />
 ))
 ```
 
@@ -158,15 +156,40 @@ Extend FormKeeper with plugins:
 
 ```typescript
 import { createForm } from '@oxog/formkeeper'
-import { wizardPlugin, autoSavePlugin } from '@oxog/formkeeper/plugins'
+import { createWizardPlugin, createAutosavePlugin } from '@oxog/formkeeper/plugins'
 
 const form = createForm({
-  initialValues: {},
+  initialValues: { name: '', email: '' },
+  onSubmit: async (values) => api.save(values),
   plugins: [
-    wizardPlugin({ steps: ['step1', 'step2'] }),
-    autoSavePlugin({ key: 'my-form', debounce: 1000 })
-  ]
+    createWizardPlugin({
+      steps: [
+        { id: 'profile', title: 'Profile', fields: ['name'] },
+        { id: 'contact', title: 'Contact', fields: ['email'] },
+      ],
+    }),
+    createAutosavePlugin({ onSave: (values) => api.saveDraft(values), debounceMs: 1000 }),
+  ],
 })
+
+const wizard = form.getPlugin('wizard')
+await wizard.next() // validates the "profile" step first
+```
+
+Plugins passed in `options.plugins` are installed after the core plugins.
+Schema libraries are supported through `createSchemaPlugin` with
+`zodAdapter`, `yupAdapter` or `joiAdapter`; schema errors are part of
+`validate()` and block `submit()`.
+
+Plugins can also implement hooks (`beforeRegister`, `afterRegister`,
+`beforeValidate`, `afterValidate`, `beforeSubmit` — return `false` to cancel —
+`afterSubmit`, `beforeReset`, `afterReset`, `onValueChange`, `onErrorChange`,
+`onStateChange`).
+
+```typescript
+form.on('state-change', ({ state }) => render(state)) // any state change
+form.on('step-change', ({ from, to }) => {})          // wizard plugin
+form.on('autosave', ({ status }) => {})               // autosave plugin
 ```
 
 ## API Reference
@@ -179,7 +202,9 @@ Creates a new form instance.
 - `options.initialValues` - Initial form values
 - `options.onSubmit` - Submit handler function
 - `options.onError` - Error handler function (optional)
-- `options.validationMode` - Validation mode (default: 'onSubmit')
+- `options.mode` - Validation mode: `'onSubmit'` (default), `'onBlur'`, `'onChange'`, `'onTouched'` or `'all'`
+- `options.reValidateMode` - Validation mode used after the first submit (optional)
+- `options.validate` - Form-level validator returning errors (optional); its errors block submit
 - `options.plugins` - Array of plugins (optional)
 
 **Returns:** Form instance
@@ -205,6 +230,7 @@ Set a field value programmatically.
 - `value` - New value
 - `options.shouldValidate` - Trigger validation (default: false)
 - `options.shouldTouch` - Mark as touched (default: false)
+- `options.shouldDirty` - Update the dirty state (default: true)
 
 #### handleSubmit()
 
@@ -212,21 +238,23 @@ Returns a submit handler function for forms.
 
 **Returns:** Submit handler function
 
-#### reset(values?)
+#### reset(values?, options?)
 
-Reset form to initial or provided values.
+Reset form to initial or provided values (deep-merged over the defaults).
+Clears values, touched/dirty flags, errors and the submit count unless
+`keepValues`, `keepTouched`, `keepDirty`, `keepErrors` or `keepSubmitCount`
+is set.
 
 **Parameters:**
 - `values` - New values (optional)
 
-#### watch(name?)
+#### watch(name, callback) / watch(callback)
 
-Watch field value changes.
+Watch value changes. `watch(name, cb)` calls `cb(value, prevValue)` when the
+field (or one of its children) changes or the form is reset;
+`watch(cb)` calls `cb(values, prevValues)` on every change.
 
-**Parameters:**
-- `name` - Field name to watch (optional, watches all if omitted)
-
-**Returns:** Current value(s)
+**Returns:** Unsubscribe function
 
 ### React Hooks
 
@@ -238,17 +266,25 @@ React hook for creating forms.
 
 React hook for individual field management.
 
-#### useFieldArray({ form, name })
+#### useFieldArray(name)
 
-React hook for managing dynamic field arrays.
+React hook for managing dynamic field arrays of the form in context.
 
-#### useWatch({ form, name? })
+#### useWatch(name?, callback?)
 
-React hook for watching field values.
+React hook for watching field values of the form in context.
 
-#### useFormState(form)
+#### useFormState({ select? })
 
-React hook for subscribing to form state.
+React hook for subscribing to the state of the form in context.
+
+### Vue
+
+`useForm()` makes its form available to `useField()`, `useWatch()`,
+`useFormState()` and `useFieldArray()` in the same component and its
+children. `provideForm(form)` / `injectForm()` use Vue's provide/inject and
+must be called inside `setup()`. `useField(name, rules, form?)` accepts the
+form explicitly as well. Subscriptions are removed when the component unmounts.
 
 ## Examples
 

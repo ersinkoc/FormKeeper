@@ -122,7 +122,7 @@ describe('useForm', () => {
     )
   })
 
-  it('should cleanup on unmount', () => {
+  it('should cleanup on unmount', async () => {
     const { result, unmount } = renderHook(() =>
       useForm({
         initialValues: { email: '' },
@@ -130,11 +130,13 @@ describe('useForm', () => {
       })
     )
 
-    const destroySpy = vi.spyOn(result.current, 'destroy')
+    expect(result.current.listPlugins().length).toBeGreaterThan(0)
 
     unmount()
+    // destroy is deferred by a microtask (StrictMode remounts in between)
+    await Promise.resolve()
 
-    expect(destroySpy).toHaveBeenCalled()
+    expect(result.current.listPlugins()).toEqual([])
   })
 
   it('should preserve form instance across re-renders', () => {
@@ -200,7 +202,7 @@ describe('useForm', () => {
     const { result } = renderHook(() =>
       useForm({
         initialValues: { email: '' },
-        validationMode: 'onChange',
+        mode: 'onChange',
         onSubmit: vi.fn(),
       })
     )

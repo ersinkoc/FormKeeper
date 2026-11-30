@@ -3,7 +3,7 @@
  * For controlled custom components
  */
 
-import { type ReactElement } from 'react'
+import { useMemo, type ReactElement } from 'react'
 import { useField } from './use-field'
 import { useFormContext } from './context'
 import type { ValidationRules, FormState } from '../../types'
@@ -56,19 +56,19 @@ export function Controller({
   const form = useFormContext()
   const field = useField(name, rules)
 
+  // Make sure the field is registered before the first event, and reuse the
+  // registration's handlers so blur/change behave like `register()`.
+  // Like useField, the rules given on mount are used.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const registration = useMemo(() => form.register(name, rules), [form, name])
+
   const renderProps: ControllerRenderProps = {
     field: {
       name,
       value: field.value ?? defaultValue,
-      onChange: (value: any) => {
-        form.setValue(name as any, value, { shouldValidate: true })
-      },
-      onBlur: () => {
-        form.setTouched(name as any, true)
-      },
-      ref: () => {
-        // Store ref if needed
-      },
+      onChange: registration.onChange,
+      onBlur: () => registration.onBlur(undefined),
+      ref: registration.ref,
     },
     fieldState: {
       error: field.error,

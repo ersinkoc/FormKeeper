@@ -1,21 +1,23 @@
 /**
  * React useWatch Hook
- * Watch field value changes
+ * Watch field values for changes
  */
 
-import { useEffect, useSyncExternalStore, useCallback } from 'react'
+import { useEffect, useSyncExternalStore, useCallback, useRef } from 'react'
 import { useFormContext } from './context'
 import type { WatchCallback } from '../../types'
 
 /**
- * Watch a field's value
- * Overload: watch specific field
+ * Watch a field value
+ * @param name - Field name to watch
+ * @returns Current field value
  */
 export function useWatch<TValue = any>(name: string): TValue
 
 /**
- * Watch a field's value with callback
- * Overload: watch with callback
+ * Watch a field value with callback
+ * @param name - Field name to watch
+ * @param callback - Called on value change
  */
 export function useWatch<TValue = any>(
   name: string,
@@ -23,13 +25,18 @@ export function useWatch<TValue = any>(
 ): void
 
 /**
- * Watch all form values
- * Overload: watch all
+ * Watch all values
+ * @returns All form values
  */
 export function useWatch(): any
 
 /**
- * Implementation
+ * Watch all values with a callback `(values, prevValues)`
+ */
+export function useWatch(callback: WatchCallback<any>): void
+
+/**
+ * Implementation (hooks are called unconditionally)
  */
 export function useWatch<TValue = any>(
   nameOrCallback?: string | WatchCallback<TValue>,
@@ -37,61 +44,33 @@ export function useWatch<TValue = any>(
 ): TValue | void {
   const form = useFormContext()
 
-  // useWatch('field') - return value
-  if (typeof nameOrCallback === 'string' && !callback) {
-    const name = nameOrCallback
+  const name = typeof nameOrCallback === 'string' ? nameOrCallback : undefined
+  const cb = typeof nameOrCallback === 'function' ? nameOrCallback : callback
+  const hasCallback = typeof cb === 'function'
 
-    const subscribe = useCallback(
-      (onStoreChange: () => void) => {
-        return form.on('change', (event: any) => {
-          if (event.name === name) {
-            onStoreChange()
-          }
-        })
-      },
-      [form, name]
-    )
+  const cbRef = useRef(cb)
+  cbRef.current = cb
 
-    const getSnapshot = useCallback(() => {
-      return form.getValues(name as any)
-    }, [form, name])
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => form.on('state-change', onStoreChange),
+    [form]
+  )
 
-    return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  }
+  // In callback mode there is nothing to render: keep the snapshot constant
+  const getSnapshot = useCallback(() => {
+    if (hasCallback) return undefined
+    return name !== undefined ? form.getValues(name as any) : form.getValues()
+  }, [form, name, hasCallback])
 
-  // useWatch('field', callback) - call callback on change
-  if (typeof nameOrCallback === 'string' && callback) {
-    const name = nameOrCallback
+  const value = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
-    useEffect(() => {
-      return form.watch(name as any, callback)
-    }, [form, name, callback])
+  useEffect(() => {
+    if (!hasCallback) return undefined
+    const listener = (next: any, prev: any) => cbRef.current?.(next, prev)
+    return name !== undefined
+      ? form.watch(name as any, listener)
+      : form.watch(listener)
+  }, [form, name, hasCallback])
 
-    return
-  }
-
-  // useWatch() - return all values
-  if (!nameOrCallback) {
-    const subscribe = useCallback(
-      (onStoreChange: () => void) => {
-        return form.on('change', onStoreChange)
-      },
-      [form]
-    )
-
-    const getSnapshot = useCallback(() => {
-      return form.getValues()
-    }, [form])
-
-    return useSyncExternalStore(subscribe, getSnapshot, getSnapshot) as any
-  }
-
-  // useWatch(callback) - call callback on any change
-  if (typeof nameOrCallback === 'function') {
-    useEffect(() => {
-      return form.watch(nameOrCallback as any)
-    }, [form, nameOrCallback])
-
-    return
-  }
+  return hasCallback ? undefined : (value as TValue)
 }

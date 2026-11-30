@@ -205,7 +205,7 @@ describe('Array Field Operations', () => {
 
     form.register('items[0].name', { required: 'Required' })
 
-    fieldArray.append({ name: '' }, { shouldValidate: true })
+    fieldArray.append({ name: '' })
 
     await new Promise((resolve) => setTimeout(resolve, 10))
 
@@ -221,7 +221,7 @@ describe('Array Field Operations', () => {
 
     const fieldArray = form.useFieldArray('items')
 
-    fieldArray.prepend({ name: 'test' }, { shouldValidate: true })
+    fieldArray.prepend({ name: 'test' })
 
     await new Promise((resolve) => setTimeout(resolve, 10))
 
@@ -236,7 +236,7 @@ describe('Array Field Operations', () => {
 
     const fieldArray = form.useFieldArray('items')
 
-    fieldArray.insert(0, { name: 'New' }, { shouldValidate: true })
+    fieldArray.insert(0, { name: 'New' })
 
     await new Promise((resolve) => setTimeout(resolve, 10))
 

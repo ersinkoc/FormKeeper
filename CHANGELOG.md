@@ -5,6 +5,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-30
+
+### Fixed
+- `register()` handlers now drive the form: `onChange` stores the value in the form state (it only updated a private copy, so `getValues()`, `useField().value` and submitted values never changed and `required` fields always failed), `onBlur` marks the field as touched, and `registration.value` reads the form value. The README vanilla and React examples work as written.
+- Prototype pollution: `setValue`, `setError`, `setTouched`, `resetField`, `setValues`, `reset`, `initialValues` and persisted data ignore `__proto__` path segments/keys; path reads only follow own properties (`getValues('constructor')` no longer returns `Object`).
+- Plugins passed in `options.plugins` were installed before the core plugins and silently did nothing (autosave, persist, schema, wizard, ...). They are now installed after the core plugins.
+- Async validation races: a slower, older validation of a field can no longer overwrite a newer result (an aborted run used to clear the field error and resolve `true`), `isValidating()` stays true while the newest run is pending, and `reset()` / `unregister()` discard in-flight validations. Validators receive an `AbortSignal` as third argument.
+- A throwing validator no longer causes an unhandled promise rejection; it becomes the field error and an `error` event.
+- Clearing a nested error (`user.email`) left an empty `{ user: {} }` behind and kept `isValid()` false forever. Bracket and dot paths (`items[0].name` / `items.0.name`) now address the same error.
+- `setValues()` and `reset(values)` deep-merge nested objects instead of dropping sibling fields; `isDirty('user')` reports dirty children.
+- Field arrays stay aligned: the `fields` of a `useFieldArray()` handle always reflect the current list (they went stale after `remove`/`replace`), follow `reset()` and external `setValue()`, errors and touched flags move with their items, and registrations of removed items are dropped (they used to block submit with "required" errors for items that no longer exist). Out-of-range `swap`/`move`/`update` are ignored instead of creating holes; primitive items are exposed as `{ id, value }`; `shouldFocus` focuses the new item.
+- `File`, `Blob`, `FileList`, `Map` and class instances in values are kept as-is (deep cloning turned them into `{}`), and replacing one with another marks the field dirty.
+- State is updated copy-on-write, so snapshots never change after the fact and React/Vue/Svelte see every change.
+- React: `useFormState` crashed with "Maximum update depth exceeded"; `useForm` was destroyed by StrictMode's simulated unmount; `formState` did not re-render on value changes; `useField` did not re-render for errors produced by `onBlur`/`onChange` validation; `useFieldArray` did not re-render after `remove`; `useWatch(name)` ignored nested changes and `useWatch()` ignored `reset()`; `useForm` called the `onSubmit`/`onError`/`validate` of the first render (stale closures); `Controller` did not emit blur (no `onBlur`-mode validation, no touched) and dropped its `ref`.
+- Vue: refs never updated (values were mutated in place), errors from `setError`/`reset` and the submit count were not reflected, listeners leaked on unmount, and the form context was a global (shared across requests in SSR and across forms).
+- Svelte: stores missed `setError`, `reset`, touched-on-submit and submit-count changes and never unsubscribed from the form.
+- Schema plugin: schema errors did not block submit (validation ran fire-and-forget and core validation cleared the errors again). Adapters map nested/array paths correctly (`yupAdapter.validateField` failed for nested paths, `zodAdapter.validateField` ignored them), keep the first message per path, map form-wide errors to `root`, and report thrown schema errors instead of rejecting unhandled.
+- Autosave lost changes made while a save was in flight.
+- Persist plugin: no longer logs errors on the server / where storage is blocked, `merge: 'replace'` now differs from `'merge'`, and its listener is removed on uninstall.
+- Focus manager removed neither its `document` `focusin` listener nor its mount timer; devtools, schema, persist and plugin hooks (`onValueChange`, `onStateChange`) kept their listeners after `unregisterPlugin()`.
+- `window.__FORMKEEPER_DEVTOOLS__` was renamed to `window.e` by the minifier (property mangling), which the Vue adapter's global also used. Property mangling is removed.
+- Wizard `goToStep()` ignored `allowBack: false` when going back.
+- A plugin whose `install()` throws can be registered again; async `install()`/`uninstall()` rejections are reported as `error` events.
+- `npm run typecheck` did not type-check the tests (they were excluded by the base tsconfig).
+
+### Added
+- Plugin hooks are implemented: `beforeRegister`, `afterRegister`, `beforeValidate`, `afterValidate`, `beforeSubmit` (return `false` to cancel), `afterSubmit`, `beforeReset`, `afterReset`, `onErrorChange` (previously only `onValueChange`/`onStateChange` ran).
+- Documented options that were ignored now work: form-level `validate`, `mode: 'onTouched'`, `reValidateMode`, the `deps` rule, `setValue(..., { shouldValidate, shouldDirty })`, `reset(..., { keepErrors, keepSubmitCount })`.
+- `state-change` event (with the full form state) after every change, and `addFormValidator()` on the validation engine for plugins.
+- `autosave` (`start`/`success`/`error`) and `step-change` events; `remove()` without an index clears a field array.
+- Vue: `FORM_CONTEXT_KEY`, `useField(name, rules, form?)`; Svelte: `createFormStore().form`.
+- `exports` has per-format type declarations (`.d.ts` / `.d.cts`) and `./package.json`.
+
+### Changed
+- `reset()` now also clears errors and the submit count / success flag (use `keepErrors` / `keepSubmitCount` to keep them); `resetField()` clears that field's error and notifies watchers.
+- The autosave and wizard plugins no longer emit `error` events for successful saves or step changes (listen to `autosave` / `step-change`); a failed autosave still emits `error`.
+- `watch(callback)` receives `(values, prevValues)` (it received the new values twice); `watch(name, cb)` also fires for nested changes and on reset.
+- Vue: the form context uses provide/inject instead of a global, so `provideForm()` / `injectForm()` must be called inside `setup()`. `useForm()` now makes its form available to `useField()` & co. in the same component and its children (the bundled Vue examples threw "useField must be used within a form context"), and `provideForm()` also accepts the object returned by `useForm()`. `useFieldArray()` returns `fields` as a ref.
+- `setValue()` stores a copy of plain objects/arrays, and `getValues()` snapshots are not mutated by later changes.
+- Built with code splitting: all entry points share one copy of the kernel (instances and `instanceof Kernel` checks work across `@oxog/formkeeper`, `/react`, `/vue`, `/svelte` and `/plugins`). The core is ~7.5KB min+gzip (it was ~4.6KB without these fixes).
+- `npm test` runs once (`npm run test:watch` for watch mode); release checks run through `npm run prepublishOnly` (lint, typecheck incl. tests, coverage thresholds, build, packed-archive smoke tests).
+
+### Deprecated
+- `delayError` has never been implemented and has no effect.
+
+---
+
 ## [1.0.2] - 2024-12-29
 
 ### Fixed

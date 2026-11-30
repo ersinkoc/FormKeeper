@@ -18,49 +18,27 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: [],
-    // typecheck: {
-    //   tsconfig: './tsconfig.test.json',
-    // },
 
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html', 'lcov', 'json'],
-      exclude: [
-        'tests/**',
-        '**/*.test.ts',
-        '**/*.test.tsx',
-        'examples/**',
-        'website/**',
-        'dist/**',
-        'node_modules/**',
-        '**/*.config.*',
-        '**/types.ts',
-        // Exclude adapters and plugins without tests (planned for future)
-        'src/adapters/vue/**',
-        'src/adapters/svelte/**',
-        'src/adapters/react/context.tsx',
-        'src/adapters/react/controller.tsx',
-        'src/adapters/react/use-field.ts',
-        'src/adapters/react/use-field-array.ts',
-        'src/adapters/react/use-form-state.ts',
-        'src/adapters/react/use-watch.ts',
-        'src/plugins/optional/**',
-        'src/index.ts',
-        'src/kernel/index.ts',
-        'src/plugins/index.ts',
-        'src/adapters/react/index.ts',
-      ],
-
-      // Coverage thresholds
-      lines: 70,
-      functions: 65,
-      branches: 75,
-      statements: 70,
-
+      reporter: ['text', 'html', 'lcov', 'json-summary'],
       all: true,
       include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        // type-only module
+        'src/types.ts',
+      ],
+
+      // Enforced: `vitest run --coverage` fails below these
+      thresholds: {
+        lines: 95,
+        functions: 95,
+        branches: 90,
+        statements: 95,
+      },
     },
 
     include: ['tests/**/*.test.{ts,tsx}'],
+    exclude: ['tests/package/**', 'node_modules/**'],
   },
 })

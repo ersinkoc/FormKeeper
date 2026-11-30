@@ -292,7 +292,7 @@ describe('Field Event Handling', () => {
 
     registration.ref(element)
 
-    expect(form.getPlugin('field-registry')).toBeDefined()
+    expect(form.getPlugin<any>('field-registry').getRef('email')).toBe(element)
   })
 
   it('should handle null ref', () => {
@@ -303,10 +303,8 @@ describe('Field Event Handling', () => {
 
     const registration = form.register('email')
 
-    registration.ref(null)
-
-    // Should not throw
-    expect(true).toBe(true)
+    expect(() => registration.ref(null)).not.toThrow()
+    expect(form.getPlugin<any>('field-registry').getRef('email')).toBeNull()
   })
 
   it('should handle multiple onChange events', () => {

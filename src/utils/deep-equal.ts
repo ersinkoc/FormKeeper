@@ -1,7 +1,11 @@
 /**
  * Deep equality comparison
- * Compares objects, arrays, Date, RegExp, and primitives
+ * Compares plain objects, arrays, Date, RegExp and primitives structurally.
+ * Other objects (File, Blob, Map, class instances, ...) are compared by
+ * reference.
  */
+
+import { isPlainObject } from './path'
 
 /**
  * Deep equality check
@@ -12,6 +16,11 @@
 export function deepEqual(a: any, b: any): boolean {
   // Same reference or same primitive value
   if (a === b) return true
+
+  // NaN equals NaN
+  if (typeof a === 'number' && typeof b === 'number') {
+    return Number.isNaN(a) && Number.isNaN(b)
+  }
 
   // One is null/undefined
   if (a === null || b === null) return false
@@ -39,14 +48,15 @@ export function deepEqual(a: any, b: any): boolean {
     return a.every((item, index) => deepEqual(item, b[index]))
   }
 
-  // One is array, one is not
-  if (Array.isArray(a) !== Array.isArray(b)) return false
+  // Only plain objects are compared structurally
+  if (!isPlainObject(a) || !isPlainObject(b)) return false
 
-  // Handle Objects
   const keysA = Object.keys(a)
   const keysB = Object.keys(b)
 
   if (keysA.length !== keysB.length) return false
 
-  return keysA.every((key) => deepEqual(a[key], b[key]))
+  return keysA.every(
+    (key) => Object.prototype.hasOwnProperty.call(b, key) && deepEqual(a[key], b[key])
+  )
 }

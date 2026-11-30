@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 FormKeeper is a zero-dependency headless form state manager for TypeScript/JavaScript. It uses a micro-kernel architecture with an extensible plugin system and provides adapters for React, Vue, and Svelte.
 
 - **Package**: `@oxog/formkeeper`
-- **Size**: < 5KB minified + gzipped
+- **Size**: ~7.5KB minified + gzipped (core entry)
 - **Node**: >= 18.0.0
 
 ## Commands
@@ -19,12 +19,14 @@ npm run build            # Production build (ESM + CJS)
 npm run typecheck        # TypeScript type checking
 
 # Testing
-npm test                 # Vitest watch mode
+npm test                 # Run the tests once (npm run test:watch for watch mode)
 npm run test:coverage    # Generate coverage report
 npm run test:ui          # Vitest UI mode
 
 # Code quality
-npm run lint             # ESLint on src/
+npm run lint             # ESLint on src/ and tests/ (no warnings allowed)
+npm run check            # lint + typecheck + tests with coverage
+npm run test:package     # Pack, install and smoke-test the published archive
 npm run format           # Prettier format
 
 # Website (documentation)
@@ -82,7 +84,7 @@ src/
 ## Testing
 
 - **Framework**: Vitest with jsdom environment
-- **Coverage thresholds**: 70% lines, 65% functions, 75% branches
+- **Coverage thresholds** (enforced, all of src/): 95% lines/functions/statements, 90% branches
 - **Test location**: `tests/unit/` mirrors `src/` structure
 - **Run single test**: `npm test -- tests/unit/kernel/kernel.test.ts`
 
@@ -90,7 +92,7 @@ src/
 
 - **Tool**: tsup (esbuild-based)
 - **Output**: ESM + CJS with TypeScript declarations
-- **Private property mangling**: Properties prefixed with `_` are mangled in production
+- **Code splitting**: shared code lives in chunks so every entry point uses the same kernel
 
 ## Code Conventions
 

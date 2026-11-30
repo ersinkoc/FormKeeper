@@ -23,7 +23,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install,
       uninstall: vi.fn(),
     }
@@ -40,7 +40,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install,
       uninstall: vi.fn(),
     }
@@ -59,7 +59,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: () => {
         throw new Error('Install error')
       },
@@ -76,7 +76,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
       api,
@@ -94,7 +94,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall,
     }
@@ -113,7 +113,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: () => {
         throw new Error('Uninstall error')
@@ -140,7 +140,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
       api,
@@ -162,7 +162,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -171,7 +171,7 @@ describe('Kernel', () => {
 
     const plugins = kernel.listPlugins()
     expect(plugins).toHaveLength(1)
-    expect(plugins[0].name).toBe('test-plugin')
+    expect(plugins[0]!.name).toBe('test-plugin')
   })
 
   it('should emit events', () => {
@@ -185,6 +185,7 @@ describe('Kernel', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     })
 
     expect(handler).toHaveBeenCalled()
@@ -211,6 +212,7 @@ describe('Kernel', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     })
 
     expect(handler).not.toHaveBeenCalled()
@@ -223,7 +225,7 @@ describe('Kernel', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall,
     }

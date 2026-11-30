@@ -11,6 +11,8 @@ import type {
   FieldState,
 } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
+import type { StateManagerAPI } from './state-manager'
+import { normalizePath } from '../../utils'
 
 /**
  * Field registry plugin API
@@ -38,12 +40,22 @@ export function createFieldRegistryPlugin<
   const rules = new Map<string, ValidationRules>()
   let kernel: Kernel<TValues> | null = null
 
+  // Resolved lazily: the state manager is installed after this plugin
+  const stateManager = (): StateManagerAPI<TValues> | undefined =>
+    kernel?.getPlugin<StateManagerAPI<TValues>>('state-manager')
+
   const api: FieldRegistryAPI = {
     register(name: string, validationRules?: ValidationRules): FieldRegistration {
+      // Let plugins adjust the rules
+      const finalRules = kernel
+        ? kernel.pipeHook('beforeRegister', validationRules, name)
+        : validationRules
+
       // Store field state
-      if (!fields.has(name)) {
+      const isNew = !fields.has(name)
+      if (isNew) {
         fields.set(name, {
-          value: undefined,
+          value: stateManager()?.getValue(name),
           error: undefined,
           touched: false,
           dirty: false,
@@ -52,17 +64,21 @@ export function createFieldRegistryPlugin<
       }
 
       // Store validation rules
-      if (validationRules) {
-        rules.set(name, validationRules)
+      if (finalRules) {
+        rules.set(name, finalRules)
       }
 
       // Emit register event
       kernel?.emit({
         type: 'register',
         name,
-        rules: validationRules,
+        rules: finalRules,
         timestamp: Date.now(),
       })
+
+      if (isNew) {
+        kernel?.callHook('afterRegister', name, fields.get(name))
+      }
 
       // Return registration object
       return {
@@ -72,7 +88,7 @@ export function createFieldRegistryPlugin<
         onBlur: () => handleBlur(name),
         onFocus: () => handleFocus(name),
         get value() {
-          return fields.get(name)?.value
+          return stateManager()?.getValue(name)
         },
       }
     },
@@ -110,7 +126,14 @@ export function createFieldRegistryPlugin<
     },
 
     getRef(name: string): HTMLElement | null {
-      return refs.get(name) ?? null
+      const direct = refs.get(name)
+      if (direct) return direct
+      // `items[0].name` and `items.0.name` address the same field
+      const normalized = normalizePath(name)
+      for (const [key, element] of refs) {
+        if (element && normalizePath(key) === normalized) return element
+      }
+      return null
     },
 
     getRules(name: string): ValidationRules | undefined {
@@ -122,7 +145,6 @@ export function createFieldRegistryPlugin<
     const field = fields.get(name)
     if (!field) return
 
-    const prevValue = field.value
     let value: any
 
     // Extract value from event
@@ -145,15 +167,10 @@ export function createFieldRegistryPlugin<
 
     // Update field value
     field.value = value
+    field.dirty = true
 
-    // Emit change event
-    kernel?.emit({
-      type: 'change',
-      name,
-      value,
-      prevValue,
-      timestamp: Date.now(),
-    })
+    // Store the value in the form state (emits the change event)
+    stateManager()?.setValue(name, value)
   }
 
   function handleBlur(name: string): void {
@@ -162,6 +179,7 @@ export function createFieldRegistryPlugin<
 
     // Mark as touched
     field.touched = true
+    stateManager()?.setTouched(name, true)
 
     // Emit blur event
     kernel?.emit({

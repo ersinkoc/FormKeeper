@@ -3,7 +3,7 @@
  * Manage dynamic array fields
  */
 
-import { useSyncExternalStore, useCallback } from 'react'
+import { useSyncExternalStore, useCallback, useMemo } from 'react'
 import { useFormContext } from './context'
 import type { FieldArrayReturn } from '../../types'
 
@@ -14,23 +14,17 @@ import type { FieldArrayReturn } from '../../types'
  */
 export function useFieldArray(name: string): FieldArrayReturn<any, any> {
   const form = useFormContext()
-  const arrayField = form.useFieldArray(name)
+  const arrayField = useMemo(() => form.useFieldArray(name), [form, name])
 
-  // Subscribe to changes
   const subscribe = useCallback(
-    (callback: () => void) => {
-      return form.on('change', (event: any) => {
-        if (event.name.startsWith(name)) {
-          callback()
-        }
-      })
-    },
-    [form, name]
+    (callback: () => void) => form.on('state-change', callback),
+    [form]
   )
 
+  // `fields` is replaced (never mutated) on every operation, so the
+  // reference itself is a correct snapshot
   const getSnapshot = useCallback(() => arrayField.fields, [arrayField])
 
-  // Use sync external store to track fields
   const fields = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   return {

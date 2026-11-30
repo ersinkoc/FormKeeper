@@ -65,6 +65,8 @@ export function createAutosavePlugin<TValues extends FieldValues>(
   let stateManager: StateManagerAPI<TValues> | null = null
   let enabled = true
   let saving = false
+  // A change arrived while a save was in flight: save again afterwards
+  let pendingSave = false
   let lastSaveTime: number | null = null
   let unsubscribeChange: Unsubscribe | null = null
 
@@ -76,7 +78,11 @@ export function createAutosavePlugin<TValues extends FieldValues>(
   }, debounceMs)
 
   async function performSave(): Promise<void> {
-    if (!enabled || saving || !stateManager || !kernel) return
+    if (!enabled || !stateManager || !kernel) return
+    if (saving) {
+      pendingSave = true
+      return
+    }
 
     const values = stateManager.getValues()
 
@@ -93,38 +99,30 @@ export function createAutosavePlugin<TValues extends FieldValues>(
       return
     }
 
+    const k = kernel
     try {
       saving = true
+      pendingSave = false
 
-      // Emit autosave-start event
-      kernel.emit({
-        type: 'error', // Using error type as base, would ideally add custom event types
-        error: new Error('autosave-start'),
-        context: 'autosave',
-        timestamp: Date.now(),
-      })
+      k.emit({ type: 'autosave', status: 'start', timestamp: Date.now() })
 
       await options.onSave(values)
 
       lastSaveTime = Date.now()
 
-      // Emit autosave-success event
-      kernel.emit({
-        type: 'error',
-        error: new Error('autosave-success'),
-        context: 'autosave',
-        timestamp: Date.now(),
-      })
+      k.emit({ type: 'autosave', status: 'success', timestamp: Date.now() })
     } catch (error) {
-      // Emit autosave-error event
-      kernel.emit({
-        type: 'error',
-        error: error as Error,
-        context: 'autosave',
-        timestamp: Date.now(),
-      })
+      const err = error instanceof Error ? error : new Error(String(error))
+      k.emit({ type: 'autosave', status: 'error', error: err, timestamp: Date.now() })
+      // A failed save is a real error
+      k.emitError(err, 'autosave')
     } finally {
       saving = false
+    }
+
+    if (pendingSave && enabled && kernel) {
+      pendingSave = false
+      debouncedSave()
     }
   }
 
@@ -189,6 +187,7 @@ export function createAutosavePlugin<TValues extends FieldValues>(
       stateManager = null
       enabled = false
       saving = false
+      pendingSave = false
       lastSaveTime = null
     },
 

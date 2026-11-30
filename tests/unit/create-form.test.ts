@@ -213,6 +213,7 @@ describe('createForm', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     })
 
     expect(handler).toHaveBeenCalled()
@@ -230,6 +231,7 @@ describe('createForm', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     })
 
     expect(handler).not.toHaveBeenCalled()

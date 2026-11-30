@@ -4,6 +4,7 @@
  */
 
 import { Kernel } from './kernel/kernel'
+import { isPathRelated } from './utils/path'
 import {
   createFieldRegistryPlugin,
   createStateManagerPlugin,
@@ -132,21 +133,15 @@ export interface Form<TValues extends FieldValues = FieldValues> {
 export function createForm<TValues extends FieldValues = FieldValues>(
   options: FormOptions<TValues>
 ): Form<TValues> {
-  // Create kernel
-  const kernel = new Kernel<TValues>(options)
-
-  // Install core plugins in order
-  const fieldRegistryPlugin = createFieldRegistryPlugin<TValues>()
-  const stateManagerPlugin = createStateManagerPlugin<TValues>(options.initialValues)
-  const validationEnginePlugin = createValidationEnginePlugin<TValues>()
-  const arrayFieldsPlugin = createArrayFieldsPlugin<TValues>()
-  const submitHandlerPlugin = createSubmitHandlerPlugin<TValues>()
-
-  kernel.registerPlugin(fieldRegistryPlugin)
-  kernel.registerPlugin(stateManagerPlugin)
-  kernel.registerPlugin(validationEnginePlugin)
-  kernel.registerPlugin(arrayFieldsPlugin)
-  kernel.registerPlugin(submitHandlerPlugin)
+  // Create kernel: core plugins are installed first, then `options.plugins`
+  // (so user plugins can use the core plugin APIs in their install())
+  const kernel = new Kernel<TValues>(options, [
+    createFieldRegistryPlugin<TValues>(),
+    createStateManagerPlugin<TValues>(options.initialValues),
+    createValidationEnginePlugin<TValues>(),
+    createArrayFieldsPlugin<TValues>(),
+    createSubmitHandlerPlugin<TValues>(),
+  ])
 
   // Get plugin APIs
   const fieldRegistry = kernel.getPlugin<FieldRegistryAPI>('field-registry')!
@@ -201,18 +196,41 @@ export function createForm<TValues extends FieldValues = FieldValues>(
     // Watch
     watch: ((nameOrCallback: any, callback?: any) => {
       if (typeof nameOrCallback === 'function') {
-        // Watch all values
-        return kernel.on('change', () => {
+        // Watch all values: (values, prevValues)
+        let prev = stateManager.getValues()
+        const handler = () => {
           const values = stateManager.getValues()
-          nameOrCallback(values, values)
-        })
-      } else {
-        // Watch specific field
-        return kernel.on('change', (event) => {
-          if (event.name === nameOrCallback) {
-            callback(event.value, event.prevValue)
-          }
-        })
+          if (values === prev) return
+          const before = prev
+          prev = values
+          nameOrCallback(values, before)
+        }
+        const offChange = kernel.on('change', handler)
+        const offReset = kernel.on('reset', handler)
+        return () => {
+          offChange()
+          offReset()
+        }
+      }
+
+      // Watch a specific field (also fires for changes of its children /
+      // ancestors and on reset)
+      const name = String(nameOrCallback)
+      let prev = stateManager.getValue(name)
+      const handler = (eventName?: string) => {
+        const value = stateManager.getValue(name)
+        if (eventName !== name && Object.is(value, prev)) return
+        const before = prev
+        prev = value
+        callback(value, before)
+      }
+      const offChange = kernel.on('change', (event) => {
+        if (isPathRelated(event.name, name)) handler(event.name)
+      })
+      const offReset = kernel.on('reset', () => handler())
+      return () => {
+        offChange()
+        offReset()
       }
     }) as any,
 

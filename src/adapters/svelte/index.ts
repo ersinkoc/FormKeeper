@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { writable, type Readable } from 'svelte/store'
+import { readable, type Readable } from 'svelte/store'
 import { createForm, type Form } from '../../create-form'
 import type {
   FormOptions,
@@ -42,20 +42,12 @@ export interface FormStore<TValues extends FieldValues> extends Readable<FormSto
   handleSubmit: Form<TValues>['handleSubmit']
   useFieldArray: Form<TValues>['useFieldArray']
   destroy: Form<TValues>['destroy']
+  /** Underlying form instance */
+  form: Form<TValues>
 }
 
-/**
- * Create a form store
- * @param options - Form options
- * @returns Form store
- */
-export function createFormStore<TValues extends FieldValues = FieldValues>(
-  options: FormOptions<TValues>
-): FormStore<TValues> {
-  const form = createForm(options)
-
-  // Create writable store
-  const store = writable<FormStoreValue<TValues>>({
+function readState<TValues extends FieldValues>(form: Form<TValues>): FormState<TValues> {
+  return {
     values: form.getValues(),
     errors: form.getErrors(),
     touched: form.getTouched(),
@@ -64,59 +56,21 @@ export function createFormStore<TValues extends FieldValues = FieldValues>(
     isSubmitting: form.isSubmitting(),
     isSubmitSuccessful: form.isSubmitSuccessful(),
     submitCount: form.getSubmitCount(),
-  })
+  }
+}
 
-  // Subscribe to form changes
-  form.on('change', () => {
-    store.set({
-      values: form.getValues(),
-      errors: form.getErrors(),
-      touched: form.getTouched(),
-      dirty: form.getDirty(),
-      isValid: form.isValid(),
-      isSubmitting: form.isSubmitting(),
-      isSubmitSuccessful: form.isSubmitSuccessful(),
-      submitCount: form.getSubmitCount(),
-    })
-  })
-
-  form.on('blur', () => {
-    store.update((s) => ({
-      ...s,
-      touched: form.getTouched(),
-    }))
-  })
-
-  form.on('validate', () => {
-    store.update((s) => ({
-      ...s,
-      errors: form.getErrors(),
-      isValid: form.isValid(),
-    }))
-  })
-
-  form.on('submit', () => {
-    store.update((s) => ({
-      ...s,
-      isSubmitting: true,
-    }))
-  })
-
-  form.on('submit-success', () => {
-    store.update((s) => ({
-      ...s,
-      isSubmitting: false,
-      isSubmitSuccessful: true,
-      submitCount: form.getSubmitCount(),
-    }))
-  })
-
-  form.on('submit-error', () => {
-    store.update((s) => ({
-      ...s,
-      isSubmitting: false,
-    }))
-  })
+/**
+ * Create a form store
+ * The store follows every state change of the form while it has subscribers.
+ * Call `destroy()` when the form is no longer needed.
+ * @param options - Form options
+ * @returns Form store
+ */
+export function createFormStore<TValues extends FieldValues = FieldValues>(
+  options: FormOptions<TValues>
+): FormStore<TValues> {
+  const form = createForm(options)
+  const store = formState(form)
 
   return {
     subscribe: store.subscribe,
@@ -131,6 +85,7 @@ export function createFormStore<TValues extends FieldValues = FieldValues>(
     handleSubmit: form.handleSubmit.bind(form),
     useFieldArray: form.useFieldArray.bind(form),
     destroy: form.destroy.bind(form),
+    form,
   }
 }
 
@@ -156,8 +111,18 @@ export interface FieldStore extends Readable<FieldStoreValue> {
   setTouched: (touched?: boolean) => void
 }
 
+function readField(form: Form<any>, name: string): FieldStoreValue {
+  return {
+    value: form.getValues(name as any),
+    error: form.getError(name as any),
+    touched: form.isTouched(name as any),
+    dirty: form.isDirty(name as any),
+    validating: form.isFieldValidating(name),
+  }
+}
+
 /**
- * Create a field store
+ * Create a field store (listens to the form only while subscribed)
  * @param form - Form instance
  * @param name - Field name
  * @param rules - Validation rules
@@ -168,44 +133,29 @@ export function fieldStore(
   name: string,
   rules?: ValidationRules
 ): FieldStore {
-  const store = writable<FieldStoreValue>({
-    value: form.getValues(name as any),
-    error: form.getError(name as any),
-    touched: form.isTouched(name as any),
-    dirty: form.isDirty(name as any),
-    validating: form.isFieldValidating(name),
-  })
+  const registration = form.register(name, rules)
 
-  // Subscribe to field changes
-  form.on('change', (event) => {
-    if (event.name === name) {
-      store.update((s) => ({
-        ...s,
-        value: event.value,
-        dirty: form.isDirty(name as any),
-      }))
-    }
-  })
-
-  form.on('blur', (event) => {
-    if (event.name === name) {
-      store.update((s) => ({
-        ...s,
-        touched: true,
-      }))
-    }
-  })
-
-  form.on('validate', () => {
-    store.update((s) => ({
-      ...s,
-      error: form.getError(name as any),
-    }))
+  const store = readable<FieldStoreValue>(readField(form, name), (set) => {
+    let current = readField(form, name)
+    set(current)
+    return form.on('state-change', () => {
+      const next = readField(form, name)
+      if (
+        !Object.is(next.value, current.value) ||
+        next.error !== current.error ||
+        next.touched !== current.touched ||
+        next.dirty !== current.dirty ||
+        next.validating !== current.validating
+      ) {
+        current = next
+        set(next)
+      }
+    })
   })
 
   return {
     subscribe: store.subscribe,
-    register: () => form.register(name, rules),
+    register: () => registration,
     setValue: (value) => form.setValue(name as any, value),
     setError: (error) => form.setError(name as any, error),
     clearError: () => form.clearError(name as any),
@@ -214,27 +164,17 @@ export function fieldStore(
 }
 
 /**
- * Form state store
+ * Create a form state store (listens to the form only while subscribed)
+ * @param form - Form instance
+ * @returns Readable form state store
  */
 export function formState<TValues extends FieldValues>(
   form: Form<TValues>
 ): Readable<FormState<TValues>> {
-  const store = writable<FormState<TValues>>({
-    values: form.getValues(),
-    errors: form.getErrors(),
-    touched: form.getTouched(),
-    dirty: form.getDirty(),
-    isValid: form.isValid(),
-    isSubmitting: form.isSubmitting(),
-    isSubmitSuccessful: form.isSubmitSuccessful(),
-    submitCount: form.getSubmitCount(),
+  return readable<FormState<TValues>>(readState(form), (set) => {
+    set(readState(form))
+    return form.on('state-change', (event) => {
+      set(event.state as FormState<TValues>)
+    })
   })
-
-  form.on('state-change', (event: any) => {
-    store.set(event.state)
-  })
-
-  return {
-    subscribe: store.subscribe,
-  }
 }

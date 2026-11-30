@@ -1,9 +1,22 @@
 /**
  * State Manager Plugin
  * Manages form values, touched, dirty state
+ *
+ * State is updated copy-on-write: every change produces new objects along the
+ * changed path, so snapshots handed out by `getValues()` / `getTouched()` /
+ * `getDirty()` are never mutated afterwards and reference checks
+ * (React `useSyncExternalStore`, Vue refs, Svelte stores) see every change.
  */
 
-import { deepClone, deepGet, deepSet, deepEqual } from '../../utils'
+import {
+  deepClone,
+  deepGet,
+  setIn,
+  deepEqual,
+  isPlainObject,
+  isUnsafeKey,
+} from '../../utils'
+import { batchStateChanges, notifyStateChange } from './shared'
 import type {
   Plugin,
   FieldValues,
@@ -27,6 +40,8 @@ export interface StateManagerAPI<TValues extends FieldValues> {
   getTouched(): TouchedFields<TValues>
   isTouched(name: string): boolean
   setTouched(name: string, touched?: boolean): void
+  /** Mark several fields as touched with a single state-change notification */
+  setTouchedMany(names: string[], touched?: boolean): void
   getDirty(): DirtyFields<TValues>
   isDirty(name?: string): boolean
   getDefaultValues(): TValues
@@ -36,13 +51,38 @@ export interface StateManagerAPI<TValues extends FieldValues> {
 }
 
 /**
+ * Deep-merge `partial` into `base` (plain objects are merged, everything else
+ * replaces). Returns a new object; `base` is not mutated.
+ */
+function mergeDeep(base: any, partial: any): any {
+  if (!isPlainObject(base) || !isPlainObject(partial)) {
+    return deepClone(partial)
+  }
+  const out: Record<string, any> = { ...base }
+  for (const key of Object.keys(partial)) {
+    if (isUnsafeKey(key)) continue
+    const value = partial[key]
+    if (value === undefined) continue
+    out[key] = mergeDeep(base[key], value)
+  }
+  return out
+}
+
+function hasAnyTrue(obj: any): boolean {
+  if (typeof obj === 'boolean') return obj
+  if (typeof obj !== 'object' || obj === null) return false
+
+  return Object.values(obj).some((val) => hasAnyTrue(val))
+}
+
+/**
  * Create state manager plugin
  */
 export function createStateManagerPlugin<
   TValues extends FieldValues = FieldValues
 >(initialValues: TValues): Plugin<TValues> {
-  let values: TValues = deepClone(initialValues)
-  let defaultValues: TValues = deepClone(initialValues)
+  let values: TValues = deepClone(initialValues ?? ({} as TValues))
+  let defaultValues: TValues = deepClone(initialValues ?? ({} as TValues))
   let touched: TouchedFields<TValues> = {}
   let dirty: DirtyFields<TValues> = {}
   let kernel: Kernel<TValues> | null = null
@@ -61,43 +101,56 @@ export function createStateManagerPlugin<
 
     setValue(name: string, value: any, options?: SetValueOptions): void {
       const prevValue = deepGet(values, name)
+      const nextValue = deepClone(value)
 
-      // Set new value
-      deepSet(values, name, value)
+      const nextValues = setIn(values, name, nextValue)
+      // Unsafe path (e.g. `__proto__.x`): ignored
+      if (nextValues === values) return
+      values = nextValues
 
-      // Update dirty state
-      const defaultValue = deepGet(defaultValues, name)
-      const isDirty = !deepEqual(value, defaultValue)
-      deepSet(dirty, name, isDirty)
+      // Update dirty state (skipped with `shouldDirty: false`)
+      if (options?.shouldDirty !== false) {
+        const defaultValue = deepGet(defaultValues, name)
+        dirty = setIn(dirty, name, !deepEqual(nextValue, defaultValue))
+      }
 
       // Optionally mark as touched
       if (options?.shouldTouch) {
-        deepSet(touched, name, true)
+        touched = setIn(touched, name, true)
       }
 
-      // Emit change event
+      // Emit change event (the validation engine reacts to `shouldValidate`)
       kernel?.emit({
         type: 'change',
         name,
-        value,
+        value: nextValue,
         prevValue,
+        ...(options?.shouldValidate ? { shouldValidate: true } : {}),
         timestamp: Date.now(),
       })
 
-      // Optionally validate
-      if (options?.shouldValidate) {
-        // Validation will be triggered by validation-engine plugin listening to change event
-      }
+      notifyStateChange(kernel)
     },
 
     setValues(newValues: DeepPartial<TValues>, options?: SetValueOptions): void {
-      // Merge new values
-      Object.keys(newValues).forEach((key) => {
-        const value = (newValues as any)[key]
-        if (value !== undefined) {
-          api.setValue(key, value, options)
+      // Deep-merge: nested plain objects are merged field by field, so a
+      // partial object never drops sibling values.
+      const apply = (prefix: string, partial: Record<string, any>): void => {
+        for (const key of Object.keys(partial)) {
+          if (isUnsafeKey(key)) continue
+          const value = partial[key]
+          if (value === undefined) continue
+          const path = prefix ? `${prefix}.${key}` : key
+          if (isPlainObject(value) && isPlainObject(deepGet(values, path))) {
+            apply(path, value)
+          } else {
+            api.setValue(path, value, options)
+          }
         }
-      })
+      }
+
+      if (!isPlainObject(newValues)) return
+      batchStateChanges(kernel, () => apply('', newValues as Record<string, any>))
     },
 
     getTouched(): TouchedFields<TValues> {
@@ -109,7 +162,16 @@ export function createStateManagerPlugin<
     },
 
     setTouched(name: string, value = true): void {
-      deepSet(touched, name, value)
+      const next = setIn(touched, name, value)
+      if (next === touched) return
+      touched = next
+      notifyStateChange(kernel)
+    },
+
+    setTouchedMany(names: string[], value = true): void {
+      batchStateChanges(kernel, () => {
+        names.forEach((name) => api.setTouched(name, value))
+      })
     },
 
     getDirty(): DirtyFields<TValues> {
@@ -119,10 +181,10 @@ export function createStateManagerPlugin<
     isDirty(name?: string): boolean {
       if (!name) {
         // Check if ANY field is dirty
-        return hasAnyDirty(dirty)
+        return hasAnyTrue(dirty)
       }
 
-      return deepGet(dirty, name) === true
+      return hasAnyTrue(deepGet(dirty, name))
     },
 
     getDefaultValues(): TValues {
@@ -134,64 +196,82 @@ export function createStateManagerPlugin<
     },
 
     reset(newValues?: DeepPartial<TValues>, options?: ResetOptions): void {
-      // Determine what values to reset to
-      const resetValues = newValues
-        ? { ...defaultValues, ...newValues }
+      const partial = newValues
+        ? kernel
+          ? kernel.pipeHook('beforeReset', newValues)
+          : newValues
+        : undefined
+
+      // Determine what values to reset to (deep merge over the defaults)
+      const resetValues: TValues = partial
+        ? mergeDeep(defaultValues, partial)
         : defaultValues
 
-      // Reset values
-      if (!options?.keepValues) {
-        values = deepClone(resetValues)
-      }
+      batchStateChanges(kernel, () => {
+        // Reset values
+        if (!options?.keepValues) {
+          values = deepClone(resetValues)
+        }
 
-      // Reset touched
-      if (!options?.keepTouched) {
-        touched = {}
-      }
+        // Reset touched
+        if (!options?.keepTouched) {
+          touched = {}
+        }
 
-      // Reset dirty
-      if (!options?.keepDirty) {
-        dirty = {}
-      }
+        // Reset dirty
+        if (!options?.keepDirty) {
+          dirty = {}
+        }
 
-      // Update default values if provided
-      if (newValues && !options?.keepDefaultValues) {
-        defaultValues = deepClone(resetValues as TValues)
-      }
+        // Update default values if provided
+        if (partial && !options?.keepDefaultValues) {
+          defaultValues = deepClone(resetValues)
+        }
 
-      // Emit reset event
-      kernel?.emit({
-        type: 'reset',
-        values: values,
-        timestamp: Date.now(),
+        // Emit reset event (other core plugins clear errors / submit state /
+        // field arrays in response)
+        kernel?.emit({
+          type: 'reset',
+          values,
+          ...(options ? { options } : {}),
+          timestamp: Date.now(),
+        })
+
+        kernel?.callHook('afterReset')
+        notifyStateChange(kernel)
       })
     },
 
     resetField(name: string, options?: ResetOptions): void {
-      const defaultValue = deepGet(defaultValues, name)
+      const defaultValue = deepClone(deepGet(defaultValues, name))
 
-      // Reset value
-      if (!options?.keepValues) {
-        deepSet(values, name, defaultValue)
-      }
+      batchStateChanges(kernel, () => {
+        // Reset value
+        if (!options?.keepValues) {
+          values = setIn(values, name, defaultValue)
+        }
 
-      // Reset touched
-      if (!options?.keepTouched) {
-        deepSet(touched, name, false)
-      }
+        // Reset touched
+        if (!options?.keepTouched) {
+          touched = setIn(touched, name, false)
+        }
 
-      // Reset dirty
-      if (!options?.keepDirty) {
-        deepSet(dirty, name, false)
-      }
+        // Reset dirty
+        if (!options?.keepDirty) {
+          dirty = setIn(dirty, name, false)
+        }
+
+        kernel?.emit({
+          type: 'reset',
+          name,
+          values,
+          ...(options ? { options } : {}),
+          timestamp: Date.now(),
+        })
+
+        notifyStateChange(kernel)
+      })
     },
-  }
-
-  function hasAnyDirty(obj: any): boolean {
-    if (typeof obj === 'boolean') return obj
-    if (typeof obj !== 'object' || obj === null) return false
-
-    return Object.values(obj).some((val) => hasAnyDirty(val))
   }
 
   return {

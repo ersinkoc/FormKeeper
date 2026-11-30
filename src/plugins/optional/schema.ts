@@ -3,9 +3,11 @@
  * Integration with schema validation libraries (Zod, Yup, Joi, etc.)
  */
 
+import { normalizePath, parsePath, setIn } from '../../utils'
 import type {
   Plugin,
   FieldValues,
+  Unsubscribe,
 } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from '../core/validation-engine'
@@ -26,8 +28,33 @@ export interface SchemaValidationResult {
 export interface SchemaValidator<TValues extends FieldValues> {
   /** Validate the entire form values */
   validate(values: TValues): Promise<SchemaValidationResult> | SchemaValidationResult
-  /** Validate a single field (optional) */
-  validateField?(name: string, value: any): Promise<SchemaValidationResult> | SchemaValidationResult
+  /**
+   * Validate a single field (optional). `values` holds the whole form so that
+   * nested paths and cross-field rules can be checked.
+   */
+  validateField?(
+    name: string,
+    value: any,
+    values?: TValues
+  ): Promise<SchemaValidationResult> | SchemaValidationResult
+}
+
+/** Join an issue path; the form-wide (empty) path maps to `root` */
+function issuePath(path: ReadonlyArray<string | number> | undefined): string {
+  const joined = (path ?? []).map(String).join('.')
+  return joined || 'root'
+}
+
+/** Keep the first message per path (libraries report the most relevant first) */
+function addError(errors: Record<string, string>, path: string, message: string): void {
+  if (!(path in errors)) errors[path] = message
+}
+
+/** Pick the errors of one field from a full validation result */
+function pickField(name: string, result: SchemaValidationResult): SchemaValidationResult {
+  const key = normalizePath(name)
+  const message = result.errors?.[key]
+  return message ? { success: false, errors: { [name]: message } } : { success: true }
 }
 
 /**
@@ -36,7 +63,7 @@ export interface SchemaValidator<TValues extends FieldValues> {
 export function zodAdapter<TValues extends FieldValues>(
   schema: any
 ): SchemaValidator<TValues> {
-  return {
+  const adapter: SchemaValidator<TValues> = {
     validate(values: TValues): SchemaValidationResult {
       const result = schema.safeParse(values)
 
@@ -45,37 +72,38 @@ export function zodAdapter<TValues extends FieldValues>(
       }
 
       const errors: Record<string, string> = {}
-      if (result.error?.issues) {
-        for (const issue of result.error.issues) {
-          const path = issue.path.join('.')
-          errors[path] = issue.message
-        }
+      for (const issue of result.error?.issues ?? []) {
+        addError(errors, issuePath(issue.path), issue.message)
       }
 
       return { success: false, errors }
     },
 
-    validateField(name: string, value: any): SchemaValidationResult {
-      try {
-        const fieldSchema = schema.shape?.[name]
-        if (!fieldSchema) {
-          return { success: true }
-        }
+    validateField(name: string, value: any, values?: TValues): SchemaValidationResult {
+      // With the whole form available, validate it and pick this field's issue
+      if (values) {
+        return pickField(name, adapter.validate(values) as SchemaValidationResult)
+      }
 
-        const result = fieldSchema.safeParse(value)
-        if (result.success) {
-          return { success: true }
-        }
+      // Otherwise resolve the field schema through object shapes
+      let fieldSchema: any = schema
+      for (const key of parsePath(name)) {
+        fieldSchema = fieldSchema?.shape?.[key] ?? fieldSchema?.element
+        if (!fieldSchema) return { success: true }
+      }
 
-        return {
-          success: false,
-          errors: { [name]: result.error.issues[0]?.message ?? 'Validation failed' },
-        }
-      } catch {
+      const result = fieldSchema.safeParse(value)
+      if (result.success) {
         return { success: true }
+      }
+
+      return {
+        success: false,
+        errors: { [name]: result.error.issues[0]?.message ?? 'Validation failed' },
       }
     },
   }
+  return adapter
 }
 
 /**
@@ -90,27 +118,29 @@ export function yupAdapter<TValues extends FieldValues>(
         await schema.validate(values, { abortEarly: false })
         return { success: true }
       } catch (error: any) {
+        if (!error || error.name !== 'ValidationError') throw error
         const errors: Record<string, string> = {}
 
-        if (error.inner) {
+        if (error.inner && error.inner.length > 0) {
           for (const err of error.inner) {
-            if (err.path) {
-              errors[err.path] = err.message
-            }
+            addError(errors, normalizePath(err.path ?? '') || 'root', err.message)
           }
-        } else if (error.path) {
-          errors[error.path] = error.message
+        } else {
+          addError(errors, normalizePath(error.path ?? '') || 'root', error.message)
         }
 
         return { success: false, errors }
       }
     },
 
-    async validateField(name: string, value: any): Promise<SchemaValidationResult> {
+    async validateField(name: string, value: any, values?: TValues): Promise<SchemaValidationResult> {
+      // validateAt needs the whole object for nested paths
+      const target = values ?? setIn({}, name, value, true)
       try {
-        await schema.validateAt(name, { [name]: value })
+        await schema.validateAt(name, target)
         return { success: true }
       } catch (error: any) {
+        if (!error || error.name !== 'ValidationError') throw error
         return {
           success: false,
           errors: { [name]: error.message },
@@ -126,7 +156,7 @@ export function yupAdapter<TValues extends FieldValues>(
 export function joiAdapter<TValues extends FieldValues>(
   schema: any
 ): SchemaValidator<TValues> {
-  return {
+  const adapter: SchemaValidator<TValues> = {
     validate(values: TValues): SchemaValidationResult {
       const result = schema.validate(values, { abortEarly: false })
 
@@ -135,19 +165,19 @@ export function joiAdapter<TValues extends FieldValues>(
       }
 
       const errors: Record<string, string> = {}
-      if (result.error.details) {
-        for (const detail of result.error.details) {
-          const path = detail.path.join('.')
-          errors[path] = detail.message
-        }
+      for (const detail of result.error.details ?? []) {
+        addError(errors, issuePath(detail.path), detail.message)
       }
 
       return { success: false, errors }
     },
 
-    validateField(name: string, value: any): SchemaValidationResult {
+    validateField(name: string, value: any, values?: TValues): SchemaValidationResult {
+      if (values) {
+        return pickField(name, adapter.validate(values) as SchemaValidationResult)
+      }
       try {
-        const result = schema.extract(name).validate(value)
+        const result = schema.extract(normalizePath(name)).validate(value)
 
         if (!result.error) {
           return { success: true }
@@ -158,10 +188,12 @@ export function joiAdapter<TValues extends FieldValues>(
           errors: { [name]: result.error.message },
         }
       } catch {
+        // Path not described by the schema
         return { success: true }
       }
     },
   }
+  return adapter
 }
 
 /**
@@ -190,6 +222,10 @@ export interface SchemaAPI {
 
 /**
  * Create schema plugin
+ *
+ * With `validateOnSubmit` (default) the schema is registered as a form-level
+ * validator of the validation engine, so its errors are part of `validate()`
+ * and block `submit()`.
  * @param options - Schema options
  * @returns Schema plugin
  */
@@ -199,51 +235,68 @@ export function createSchemaPlugin<TValues extends FieldValues>(
   let kernel: Kernel<TValues> | null = null
   let validationEngine: ValidationEngineAPI<TValues> | null = null
   let stateManager: StateManagerAPI<TValues> | null = null
+  const subscriptions: Unsubscribe[] = []
+  // Paths that currently hold an error set by this plugin
+  const schemaPaths = new Set<string>()
+  const fieldRuns = new Map<string, number>()
+  let runSeq = 0
+
+  async function runSchema(values: TValues): Promise<Record<string, string>> {
+    const result = await options.validator.validate(values)
+    if (result.success) return {}
+    const errors = result.errors ?? {}
+    return Object.keys(errors).length > 0 ? errors : { root: 'Validation failed' }
+  }
 
   async function performValidation(): Promise<boolean> {
     if (!validationEngine || !stateManager) return true
 
-    const values = stateManager.getValues()
-    const result = await options.validator.validate(values)
+    const errors = await runSchema(stateManager.getValues())
+    const engine = validationEngine
+    if (!engine) return true
 
-    if (result.success) {
-      // Clear all errors
-      validationEngine.clearErrors()
-      return true
+    // Replace this plugin's previous errors, keep everything else
+    schemaPaths.forEach((path) => {
+      if (!(path in errors)) engine.clearError(path)
+    })
+    schemaPaths.clear()
+    for (const [field, message] of Object.entries(errors)) {
+      engine.setError(field, message)
+      schemaPaths.add(field)
     }
 
-    // Set errors from schema validation
-    if (result.errors) {
-      validationEngine.clearErrors()
-      for (const [field, message] of Object.entries(result.errors)) {
-        validationEngine.setError(field, message)
-      }
-    }
-
-    return false
+    return Object.keys(errors).length === 0
   }
 
   async function performFieldValidation(name: string): Promise<boolean> {
     if (!validationEngine || !stateManager) return true
 
-    if (!options.validator.validateField) {
-      // Fall back to full validation
-      return performValidation()
-    }
+    const token = ++runSeq
+    fieldRuns.set(name, token)
 
+    const values = stateManager.getValues()
     const value = stateManager.getValue(name)
-    const result = await options.validator.validateField(name, value)
+    const result = options.validator.validateField
+      ? await options.validator.validateField(name, value, values)
+      : pickField(name, { success: false, errors: await runSchema(values) })
 
-    if (result.success) {
-      validationEngine.clearError(name)
-      return true
+    // A newer validation of this field finished first
+    if (fieldRuns.get(name) !== token || !validationEngine) return result.success
+
+    const message = result.success ? undefined : result.errors?.[name]
+    if (message) {
+      validationEngine.setError(name, message)
+      schemaPaths.add(normalizePath(name))
+      return false
     }
 
-    if (result.errors && result.errors[name]) {
-      validationEngine.setError(name, result.errors[name]!)
-    }
+    validationEngine.clearError(name)
+    schemaPaths.delete(normalizePath(name))
+    return true
+  }
 
-    return false
+  function report(promise: Promise<unknown>): void {
+    promise.catch((error) => kernel?.emitError(error, 'schema'))
   }
 
   const api: SchemaAPI = {
@@ -268,27 +321,32 @@ export function createSchemaPlugin<TValues extends FieldValues>(
 
       // Validate on change
       if (options.validateOnChange) {
-        kernel.on('change', (event: any) => {
-          performFieldValidation(event.name)
-        })
+        subscriptions.push(
+          kernel.on('change', (event) => {
+            report(performFieldValidation(event.name))
+          })
+        )
       }
 
       // Validate on blur
       if (options.validateOnBlur !== false) {
-        kernel.on('blur', (event: any) => {
-          performFieldValidation(event.name)
-        })
+        subscriptions.push(
+          kernel.on('blur', (event) => {
+            report(performFieldValidation(event.name))
+          })
+        )
       }
 
-      // Validate on submit
-      if (options.validateOnSubmit !== false) {
-        kernel.on('submit', () => {
-          performValidation()
-        })
+      // Validate on submit: part of validate(), so errors block submission
+      if (options.validateOnSubmit !== false && validationEngine) {
+        subscriptions.push(validationEngine.addFormValidator((values) => runSchema(values)))
       }
     },
 
     uninstall() {
+      subscriptions.splice(0).forEach((unsubscribe) => unsubscribe())
+      schemaPaths.clear()
+      fieldRuns.clear()
       kernel = null
       validationEngine = null
       stateManager = null

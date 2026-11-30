@@ -24,7 +24,7 @@
 ## 🚀 Features
 
 - 📝 **Headless** - Bring your own UI
-- ⚡ **Tiny** - Under 5KB minified + gzipped
+- ⚡ **Small** - ~7.5KB minified + gzipped core (adapters and plugins are separate entry points)
 - 🔌 **Zero Dependencies** - No runtime dependencies
 - 🎯 **Type-Safe** - Full TypeScript support with generics
 - ✅ **Validation** - Sync and async validation
@@ -108,7 +108,7 @@ document.querySelector('form').addEventListener('submit', form.handleSubmit)
 
 | Feature | FormKeeper | react-hook-form | Formik |
 |---------|-----------|-----------------|--------|
-| Bundle Size | **< 5KB** | ~40KB | ~50KB |
+| Bundle Size | **~7.5KB** | ~40KB | ~50KB |
 | Dependencies | **0** | 0 | 5+ |
 | TypeScript | ✅ | ✅ | Partial |
 | Vue/Svelte | ✅ | ❌ | ❌ |

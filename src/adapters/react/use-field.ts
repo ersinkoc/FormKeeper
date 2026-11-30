@@ -34,6 +34,14 @@ export interface UseFieldReturn {
   setTouched: (touched?: boolean) => void
 }
 
+interface FieldSnapshot {
+  value: any
+  error: string | undefined
+  touched: boolean
+  dirty: boolean
+  validating: boolean
+}
+
 /**
  * Subscribe to a field's state
  * @param name - Field name
@@ -46,9 +54,13 @@ export function useField(
 ): UseFieldReturn {
   const form = useFormContext()
 
-  // Register field on mount, unregister on unmount
+  // Always register with the latest rules
+  const optionsRef = useRef(options)
+  optionsRef.current = options
+
+  // Register field on mount, unregister on unmount (with shouldUnregister)
   useEffect(() => {
-    form.register(name, options)
+    form.register(name, optionsRef.current)
 
     return () => {
       const formOptions = form.getOptions()
@@ -56,72 +68,36 @@ export function useField(
         form.unregister(name)
       }
     }
-  }, [form, name]) // Don't include options to avoid re-registration
+  }, [form, name])
 
-  // Subscribe to field changes
+  // Every state change notifies; the cached snapshot below keeps this
+  // component from re-rendering unless its own field changed.
   const subscribe = useCallback(
-    (callback: () => void) => {
-      const unsubscribeChange = form.on('change', (event: any) => {
-        if (event.name === name) {
-          callback()
-        }
-      })
-
-      const unsubscribeBlur = form.on('blur', (event: any) => {
-        if (event.name === name) {
-          callback()
-        }
-      })
-
-      const unsubscribeValidate = form.on('validate', () => {
-        callback()
-      })
-
-      const unsubscribeSubmitError = form.on('submit-error', () => {
-        callback()
-      })
-
-      return () => {
-        unsubscribeChange()
-        unsubscribeBlur()
-        unsubscribeValidate()
-        unsubscribeSubmitError()
-      }
-    },
-    [form, name]
+    (callback: () => void) => form.on('state-change', callback),
+    [form]
   )
 
-  const snapshotRef = useRef<{
-    value: any
-    error: string | undefined
-    touched: boolean
-    dirty: boolean
-    validating: boolean
-  } | null>(null)
+  const snapshotRef = useRef<FieldSnapshot | null>(null)
 
-  const getSnapshot = useCallback(() => {
-    const newValue = form.getValues(name as any)
-    const newError = form.getError(name as any)
-    const newTouched = form.isTouched(name as any)
-    const newDirty = form.isDirty(name as any)
-    const newValidating = form.isFieldValidating(name)
+  const getSnapshot = useCallback((): FieldSnapshot => {
+    const next: FieldSnapshot = {
+      value: form.getValues(name as any),
+      error: form.getError(name as any),
+      touched: form.isTouched(name as any),
+      dirty: form.isDirty(name as any),
+      validating: form.isFieldValidating(name),
+    }
 
     const current = snapshotRef.current
     if (
       !current ||
-      current.value !== newValue ||
-      current.error !== newError ||
-      current.touched !== newTouched ||
-      current.dirty !== newDirty ||
-      current.validating !== newValidating
+      !Object.is(current.value, next.value) ||
+      current.error !== next.error ||
+      current.touched !== next.touched ||
+      current.dirty !== next.dirty ||
+      current.validating !== next.validating
     ) {
-      snapshotRef.current = {
-        value: newValue,
-        error: newError,
-        touched: newTouched,
-        dirty: newDirty,
-        validating: newValidating,
-      }
+      snapshotRef.current = next
     }
     return snapshotRef.current!
   }, [form, name])
@@ -129,7 +105,7 @@ export function useField(
   const fieldState = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   return {
-    register: () => form.register(name, options),
+    register: () => form.register(name, optionsRef.current),
     value: fieldState.value,
     error: fieldState.error,
     touched: fieldState.touched,

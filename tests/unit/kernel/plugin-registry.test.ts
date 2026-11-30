@@ -19,7 +19,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -32,7 +32,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -48,7 +48,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -63,7 +63,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -81,7 +81,7 @@ describe('PluginRegistry', () => {
     const plugin1: Plugin = {
       name: 'plugin-1',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -89,7 +89,7 @@ describe('PluginRegistry', () => {
     const plugin2: Plugin = {
       name: 'plugin-2',
       version: '2.0.0',
-      type: 'validation',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -101,8 +101,8 @@ describe('PluginRegistry', () => {
 
     expect(list).toHaveLength(2)
     expect(list).toEqual([
-      { name: 'plugin-1', version: '1.0.0', type: 'utility', enabled: true },
-      { name: 'plugin-2', version: '2.0.0', type: 'validation', enabled: true },
+      { name: 'plugin-1', version: '1.0.0', type: 'optional', enabled: true },
+      { name: 'plugin-2', version: '2.0.0', type: 'optional', enabled: true },
     ])
   })
 
@@ -111,7 +111,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
       hooks: {
@@ -126,6 +126,7 @@ describe('PluginRegistry', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     })
 
     expect(onValueChange).toHaveBeenCalledWith('email', 'test@example.com', '')
@@ -136,7 +137,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
       hooks: {
@@ -159,7 +160,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: vi.fn(),
     }
@@ -174,7 +175,7 @@ describe('PluginRegistry', () => {
     const plugin1: Plugin = {
       name: 'plugin-1',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: uninstall1,
     }
@@ -182,7 +183,7 @@ describe('PluginRegistry', () => {
     const plugin2: Plugin = {
       name: 'plugin-2',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: uninstall2,
     }
@@ -203,7 +204,7 @@ describe('PluginRegistry', () => {
     const plugin: Plugin = {
       name: 'test-plugin',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
       uninstall: () => {
         throw new Error('Uninstall error')
@@ -225,17 +226,21 @@ describe('PluginRegistry', () => {
     const plugin1: Plugin = {
       name: 'plugin-1',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
-      uninstall: () => order.push('plugin-1'),
+      uninstall: () => {
+        order.push('plugin-1')
+      },
     }
 
     const plugin2: Plugin = {
       name: 'plugin-2',
       version: '1.0.0',
-      type: 'utility',
+      type: 'optional',
       install: vi.fn(),
-      uninstall: () => order.push('plugin-2'),
+      uninstall: () => {
+        order.push('plugin-2')
+      },
     }
 
     registry.register(plugin1)

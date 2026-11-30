@@ -27,6 +27,7 @@ describe('EventBus', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     }
 
     bus.emit(event)
@@ -48,6 +49,7 @@ describe('EventBus', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     }
 
     bus.emit(event)
@@ -70,6 +72,7 @@ describe('EventBus', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     }
 
     bus.emit(event)
@@ -101,6 +104,7 @@ describe('EventBus', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     }
 
     expect(() => bus.emit(event)).not.toThrow()
@@ -123,6 +127,7 @@ describe('EventBus', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     }
 
     bus.emit(event)
@@ -181,11 +186,13 @@ describe('EventBus', () => {
       name: 'email',
       value: 'test@example.com',
       prevValue: '',
+      timestamp: 0,
     }
 
     const submitEvent: FormEvent = {
       type: 'submit',
       values: { email: 'test@example.com' },
+      timestamp: 0,
     }
 
     bus.emit(changeEvent)

@@ -83,7 +83,7 @@ describe('100% Coverage Tests', () => {
       await form.handleSubmit()
 
       // Should have errors but field focus should work even without refs
-      expect(capturedErrors).toBeDefined()
+      expect(capturedErrors).toEqual({ email: 'Email required' })
     })
 
     it('should handle nested errors in getFirstErrorField', async () => {
@@ -101,7 +101,6 @@ describe('100% Coverage Tests', () => {
 
       await form.handleSubmit()
 
-      expect(capturedErrors).toBeDefined()
       expect(capturedErrors.user?.profile?.name).toBe('Name required')
     })
 
@@ -291,7 +290,7 @@ describe('100% Coverage Tests', () => {
       replace([{ name: 'x' }, { name: 'y' }, { name: 'z' }])
 
       expect(form.getValues().items).toHaveLength(3)
-      expect(form.getValues().items[0].name).toBe('x')
+      expect(form.getValues().items[0]!.name).toBe('x')
     })
 
     it('should handle move operation correctly', () => {
@@ -304,8 +303,8 @@ describe('100% Coverage Tests', () => {
       move(0, 2)
 
       const items = form.getValues().items
-      expect(items[0].id).toBe(2)
-      expect(items[2].id).toBe(1)
+      expect(items[0]!.id).toBe(2)
+      expect(items[2]!.id).toBe(1)
     })
 
     it('should handle update operation when field exists', () => {
@@ -321,7 +320,7 @@ describe('100% Coverage Tests', () => {
 
       const updatedFields = form.useFieldArray('items').fields
       expect(updatedFields[0]?.id).toBe(originalId) // ID preserved
-      expect(form.getValues().items[0].name).toBe('new')
+      expect(form.getValues().items[0]!.name).toBe('new')
     })
 
     it('should initialize array with empty array when getValue returns undefined', () => {

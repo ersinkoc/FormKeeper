@@ -14,7 +14,9 @@ export default defineConfig({
   clean: true,
   minify: true,
   treeshake: true,
-  splitting: false,
+  // Shared code (kernel, core plugins, utils) lives in shared chunks instead
+  // of being copied into every entry
+  splitting: true,
   sourcemap: true,
 
   external: [
@@ -23,8 +25,4 @@ export default defineConfig({
     'vue',
     'svelte',
   ],
-
-  esbuildOptions(options) {
-    options.mangleProps = /^_/
-  },
 })

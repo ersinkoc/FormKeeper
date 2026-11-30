@@ -1,7 +1,11 @@
 /**
  * Deep clone utility
- * Clones objects, arrays, Date, RegExp, and primitives
+ * Clones plain objects, arrays, Date and RegExp. Any other object
+ * (File, Blob, FileList, Map, class instances, ...) is kept by reference,
+ * because copying its own enumerable keys would silently destroy it.
  */
+
+import { isPlainObject, isUnsafeKey } from './path'
 
 /**
  * Deep clone a value
@@ -29,13 +33,18 @@ export function deepClone<T>(value: T): T {
     return value.map((item) => deepClone(item)) as T
   }
 
-  // Handle Object
-  const cloned = {} as T
-  for (const key in value) {
-    if (Object.prototype.hasOwnProperty.call(value, key)) {
-      cloned[key] = deepClone(value[key])
-    }
+  // Non-plain objects are opaque values
+  if (!isPlainObject(value)) {
+    return value
   }
 
-  return cloned
+  // Handle plain object (never copy a `__proto__` own key: assigning it
+  // would change the clone's prototype)
+  const cloned: Record<string, unknown> = {}
+  for (const key of Object.keys(value)) {
+    if (isUnsafeKey(key)) continue
+    cloned[key] = deepClone((value as Record<string, unknown>)[key])
+  }
+
+  return cloned as T
 }

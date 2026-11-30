@@ -63,8 +63,10 @@ export class EventBus<TValues extends FieldValues = FieldValues> {
       return
     }
 
-    // Call all handlers, catching errors to prevent one handler from breaking others
-    handlers.forEach((handler) => {
+    // Call all handlers, catching errors to prevent one handler from breaking others.
+    // Iterate over a snapshot so handlers added during this emit are not called
+    // for it (and cannot loop forever).
+    Array.from(handlers).forEach((handler) => {
       try {
         handler(event as any)
       } catch (error) {

@@ -81,11 +81,21 @@ export function createPersistPlugin<TValues extends FieldValues>(
   const debounceMs = options.debounceMs ?? 300
   const mergeStrategy = options.merge ?? 'merge'
 
-  function getStorage(): Storage {
-    if (typeof window === 'undefined') {
-      throw new Error('Persist plugin requires a browser environment')
+  let unsubscribeChange: (() => void) | null = null
+
+  /**
+   * Web Storage, or null where it does not exist (SSR, workers) or is
+   * blocked (accessing it can throw a SecurityError). Without storage the
+   * plugin is a silent no-op.
+   */
+  function getStorage(): Storage | null {
+    try {
+      if (typeof window === 'undefined') return null
+      const storage = storageType === 'local' ? window.localStorage : window.sessionStorage
+      return storage ?? null
+    } catch {
+      return null
     }
-    return storageType === 'local' ? localStorage : sessionStorage
   }
 
   function filterValues(values: TValues): Partial<TValues> {
@@ -134,9 +144,11 @@ export function createPersistPlugin<TValues extends FieldValues>(
     if (!stateManager) return
 
     try {
+      const storage = getStorage()
+      if (!storage) return
       const values = stateManager.getValues()
       const serialized = serialize(values)
-      getStorage().setItem(options.key, serialized)
+      storage.setItem(options.key, serialized)
     } catch (error) {
       console.error('Failed to persist form data:', error)
     }
@@ -146,18 +158,22 @@ export function createPersistPlugin<TValues extends FieldValues>(
     if (!stateManager || !kernel) return
 
     try {
-      const data = getStorage().getItem(options.key)
+      const data = getStorage()?.getItem(options.key)
       if (!data) return
 
       const values = deserialize(data)
+      if (values === null || typeof values !== 'object' || Array.isArray(values)) return
 
       if (mergeStrategy === 'replace') {
-        stateManager.setValues(values)
+        // Persisted top-level values replace the current ones wholesale
+        for (const key of Object.keys(values)) {
+          if (key === '__proto__') continue
+          const value = (values as any)[key]
+          if (value !== undefined) stateManager.setValue(key, value)
+        }
       } else {
-        // Merge with current values
-        const currentValues = stateManager.getValues()
-        const merged = { ...currentValues, ...values }
-        stateManager.setValues(merged as DeepPartial<TValues>)
+        // Deep-merge into the current values (unsafe keys are skipped)
+        stateManager.setValues(values)
       }
     } catch (error) {
       console.error('Failed to load persisted data:', error)
@@ -165,6 +181,9 @@ export function createPersistPlugin<TValues extends FieldValues>(
   }
 
   function debouncedSave(): void {
+    // No storage (SSR): do not keep a timer alive for nothing
+    if (!getStorage()) return
+
     if (saveTimeout) {
       clearTimeout(saveTimeout)
     }
@@ -190,7 +209,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
 
     clear(): void {
       try {
-        getStorage().removeItem(options.key)
+        getStorage()?.removeItem(options.key)
       } catch (error) {
         console.error('Failed to clear persisted data:', error)
       }
@@ -198,15 +217,15 @@ export function createPersistPlugin<TValues extends FieldValues>(
 
     hasPersistedData(): boolean {
       try {
-        return getStorage().getItem(options.key) !== null
-      } catch (error) {
+        return (getStorage()?.getItem(options.key) ?? null) !== null
+      } catch {
         return false
       }
     },
 
     getPersistedData(): string | null {
       try {
-        return getStorage().getItem(options.key)
+        return getStorage()?.getItem(options.key) ?? null
       } catch (error) {
         console.error('Failed to get persisted data:', error)
         return null
@@ -227,7 +246,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
       loadFromStorage()
 
       // Save on value changes
-      kernel.on('change', () => {
+      unsubscribeChange = kernel.on('change', () => {
         debouncedSave()
       })
 
@@ -243,6 +262,9 @@ export function createPersistPlugin<TValues extends FieldValues>(
         clearTimeout(saveTimeout)
         saveTimeout = null
       }
+
+      unsubscribeChange?.()
+      unsubscribeChange = null
 
       // Remove event listener
       if (typeof window !== 'undefined') {

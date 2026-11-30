@@ -49,9 +49,9 @@ export interface FieldRegistration {
   /** Change event handler */
   onChange: (event: any) => void
   /** Blur event handler */
-  onBlur: (event: any) => void
+  onBlur: (event?: any) => void
   /** Focus event handler */
-  onFocus: (event: any) => void
+  onFocus: (event?: any) => void
   /** Current field value */
   value: any
   /** Whether field is disabled */
@@ -115,7 +115,9 @@ export type ValidateResult = boolean | string | undefined
  */
 export type ValidateFn<TValue = any> = (
   value: TValue,
-  formValues: FieldValues
+  formValues: FieldValues,
+  /** Aborted when a newer validation of the same field starts */
+  signal?: AbortSignal
 ) => ValidateResult | Promise<ValidateResult>
 
 /**
@@ -180,7 +182,17 @@ export type ErrorHandler<TValues extends FieldValues> = (
  */
 export type FormValidateFn<TValues extends FieldValues> = (
   values: TValues
-) => FormErrors<TValues> | Promise<FormErrors<TValues>>
+) => FormValidateResult<TValues> | Promise<FormValidateResult<TValues>>
+
+/**
+ * Result of a form-level validator: nested errors (`{ user: { email: 'msg' } }`)
+ * or a flat path map (`{ 'user.email': 'msg' }`). Empty / undefined means valid.
+ */
+export type FormValidateResult<TValues extends FieldValues> =
+  | FormErrors<TValues>
+  | Record<string, string>
+  | undefined
+  | void
 
 /**
  * Options for setValue()
@@ -231,7 +243,10 @@ export interface FormOptions<TValues extends FieldValues> {
   /** When to validate fields */
   mode?: ValidationMode
 
-  /** When to revalidate fields after first validation */
+  /**
+   * When to revalidate fields after the first submit.
+   * When omitted, `mode` keeps applying after submit.
+   */
   reValidateMode?: ValidationMode
 
   /** Whether to focus first field with error on submit */
@@ -240,7 +255,10 @@ export interface FormOptions<TValues extends FieldValues> {
   /** Whether to unregister fields on unmount */
   shouldUnregister?: boolean
 
-  /** Delay before showing errors (ms) */
+  /**
+   * Delay before showing errors (ms)
+   * @deprecated Not implemented: this option currently has no effect.
+   */
   delayError?: number
 
   /** Plugins to install */
@@ -303,7 +321,8 @@ export interface FieldArrayReturn<
   ) => void
 
   /** Remove item(s) at index/indices */
-  remove: (index: number | number[]) => void
+  /** Remove the item(s) at the given index(es); without an index, removes all items */
+  remove: (index?: number | number[]) => void
 
   /** Swap two items */
   swap: (indexA: number, indexB: number) => void
@@ -338,6 +357,8 @@ export type EventType =
   | 'reset'
   | 'error'
   | 'state-change'
+  | 'autosave'
+  | 'step-change'
 
 /**
  * Base event interface
@@ -372,6 +393,8 @@ export interface ChangeEvent<TValue = any> extends BaseEvent {
   name: string
   value: TValue
   prevValue: TValue
+  /** True when the change was made with `setValue(..., { shouldValidate: true })` */
+  shouldValidate?: boolean
 }
 
 /**
@@ -430,6 +453,37 @@ export interface SubmitErrorEvent<TValues extends FieldValues> extends BaseEvent
 export interface ResetEvent<TValues extends FieldValues> extends BaseEvent {
   type: 'reset'
   values: TValues
+  /** Set when a single field was reset via `resetField(name)` */
+  name?: string
+  /** Options passed to `reset()` / `resetField()` */
+  options?: ResetOptions
+}
+
+/**
+ * State change event - emitted after any change of values, errors,
+ * touched/dirty flags, validation or submit status
+ */
+export interface StateChangeEvent<TValues extends FieldValues> extends BaseEvent {
+  type: 'state-change'
+  state: FormState<TValues>
+}
+
+/**
+ * Autosave event (emitted by the autosave plugin)
+ */
+export interface AutosaveEvent extends BaseEvent {
+  type: 'autosave'
+  status: 'start' | 'success' | 'error'
+  error?: Error
+}
+
+/**
+ * Step change event (emitted by the wizard plugin)
+ */
+export interface StepChangeEvent extends BaseEvent {
+  type: 'step-change'
+  from: number
+  to: number
 }
 
 /**
@@ -444,7 +498,7 @@ export interface ErrorEvent extends BaseEvent {
 /**
  * Union of all event types
  */
-export type FormEvent<TValues extends FieldValues> =
+export type FormEvent<TValues extends FieldValues = FieldValues> =
   | RegisterEvent
   | UnregisterEvent
   | ChangeEvent
@@ -456,6 +510,9 @@ export type FormEvent<TValues extends FieldValues> =
   | SubmitErrorEvent<TValues>
   | ResetEvent<TValues>
   | ErrorEvent
+  | StateChangeEvent<TValues>
+  | AutosaveEvent
+  | StepChangeEvent
 
 /**
  * Event handler function

@@ -3,7 +3,18 @@
  * @packageDocumentation
  */
 
-export { parsePath, deepGet, deepSet } from './path'
+export {
+  parsePath,
+  normalizePath,
+  isPathRelated,
+  isPlainObject,
+  isUnsafeKey,
+  deepGet,
+  deepSet,
+  setIn,
+  unsetIn,
+  flattenPaths,
+} from './path'
 export { deepClone } from './deep-clone'
 export { deepEqual } from './deep-equal'
 export { generateId, resetCounter } from './uid'

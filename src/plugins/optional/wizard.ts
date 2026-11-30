@@ -109,9 +109,9 @@ export function createWizardPlugin<TValues extends FieldValues>(
     if (!kernel) return
 
     kernel.emit({
-      type: 'error', // Using error as base event type
-      error: new Error(JSON.stringify({ from, to, type: 'step-change' })),
-      context: 'wizard',
+      type: 'step-change',
+      from,
+      to,
       timestamp: Date.now(),
     })
   }
@@ -152,6 +152,11 @@ export function createWizardPlugin<TValues extends FieldValues>(
 
       if (index === currentStep) {
         return true
+      }
+
+      // Going back is subject to `allowBack` like back()
+      if (index < currentStep && options.allowBack === false) {
+        return false
       }
 
       // If going forward, validate current step

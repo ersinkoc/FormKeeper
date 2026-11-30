@@ -86,6 +86,7 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
   const maxLogs = options.maxLogs ?? 100
   const logs: DevToolsLogEntry[] = []
   const snapshots: FormSnapshot[] = []
+  const subscriptions: Array<() => void> = []
 
   function log(type: string, data: any): void {
     if (!enabled) return
@@ -233,10 +234,12 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
         'submit-error',
         'reset',
         'error',
+        'autosave',
+        'step-change',
       ] as const
 
       for (const eventType of eventTypes) {
-        kernel.on(eventType as any, handleEvent as any)
+        subscriptions.push(kernel.on(eventType as any, handleEvent as any))
       }
 
       // Expose to window for browser devtools
@@ -249,9 +252,10 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
 
     uninstall() {
       log('plugin-uninstalled', { name: 'devtools' })
+      subscriptions.splice(0).forEach((unsubscribe) => unsubscribe())
 
       // Remove from window
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && (window as any).__FORMKEEPER_DEVTOOLS__ === api) {
         delete (window as any).__FORMKEEPER_DEVTOOLS__
       }
 

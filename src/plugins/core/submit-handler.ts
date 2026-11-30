@@ -12,6 +12,7 @@ import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from './validation-engine'
 import type { StateManagerAPI } from './state-manager'
 import type { FieldRegistryAPI } from './field-registry'
+import { notifyStateChange } from './shared'
 
 /**
  * Submit handler plugin API
@@ -38,6 +39,7 @@ export function createSubmitHandlerPlugin<
   let validationEngine: ValidationEngineAPI<TValues> | null = null
   let stateManager: StateManagerAPI<TValues> | null = null
   let fieldRegistry: FieldRegistryAPI | null = null
+  let unsubscribeReset: (() => void) | null = null
 
   const api: SubmitHandlerAPI<TValues> = {
     async handleSubmit(e?: Event): Promise<void> {
@@ -52,36 +54,36 @@ export function createSubmitHandlerPlugin<
     async submit(): Promise<void> {
       if (_isSubmitting || !kernel) return
 
+      // Keep a reference: destroy() during an async submit nulls `kernel`
+      const k = kernel
+      let values = stateManager?.getValues() ?? ({} as TValues)
+
       try {
         _isSubmitting = true
         _submitCount++
         _isSubmitSuccessful = false
-
-        const values = stateManager?.getValues() ?? ({} as TValues)
+        notifyStateChange(k)
 
         // Emit submit event
-        kernel.emit({
+        k.emit({
           type: 'submit',
           values,
           timestamp: Date.now(),
         })
 
         // Validate all fields
-        const isValid = await validationEngine?.validate()
+        const isValid = validationEngine ? await validationEngine.validate() : true
 
         if (!isValid) {
           const errors = validationEngine?.getErrors() ?? ({} as FormErrors<TValues>)
 
           // Mark all registered fields as touched so errors are displayed
           if (fieldRegistry) {
-            const fieldNames = fieldRegistry.getRegisteredNames()
-            for (const name of fieldNames) {
-              stateManager?.setTouched(name, true)
-            }
+            stateManager?.setTouchedMany(fieldRegistry.getRegisteredNames(), true)
           }
 
           // Focus first error if enabled
-          const options = kernel.getOptions()
+          const options = k.getOptions()
           if (options.shouldFocusError) {
             focusFirstError(errors)
           }
@@ -94,39 +96,50 @@ export function createSubmitHandlerPlugin<
           // Reset submitting state BEFORE emitting event so React gets the correct state
           _isSubmitting = false
 
+          notifyStateChange(k)
+
           // Emit submit-error event
-          kernel.emit({
+          k.emit({
             type: 'submit-error',
             errors,
             timestamp: Date.now(),
           })
 
+          k.callHook('afterSubmit', values, false)
           return
         }
 
+        // Let plugins transform the values or cancel the submit
+        const transformed = k.pipeHook<TValues | false>('beforeSubmit', values)
+        if (transformed === false) {
+          return
+        }
+        values = transformed
+
         // Call submit handler
-        const options = kernel.getOptions()
+        const options = k.getOptions()
         await options.onSubmit(values)
 
         _isSubmitSuccessful = true
+        _isSubmitting = false
+        notifyStateChange(k)
 
         // Emit submit-success event
-        kernel.emit({
+        k.emit({
           type: 'submit-success',
           values,
           timestamp: Date.now(),
         })
-      } catch (error) {
-        console.error('Submit error:', error)
 
-        kernel?.emit({
-          type: 'error',
-          error: error as Error,
-          context: 'submit',
-          timestamp: Date.now(),
-        })
+        k.callHook('afterSubmit', values, true)
+      } catch (error) {
+        k.emitError(error, 'submit')
+        k.callHook('afterSubmit', values, false)
       } finally {
-        _isSubmitting = false
+        if (_isSubmitting) {
+          _isSubmitting = false
+          notifyStateChange(k)
+        }
       }
     },
 
@@ -143,7 +156,9 @@ export function createSubmitHandlerPlugin<
     },
 
     setSubmitting(submitting: boolean): void {
+      if (_isSubmitting === submitting) return
       _isSubmitting = submitting
+      notifyStateChange(kernel)
     },
   }
 
@@ -190,9 +205,18 @@ export function createSubmitHandlerPlugin<
       validationEngine = kernel.getPlugin<ValidationEngineAPI<TValues>>('validation-engine') ?? null
       stateManager = kernel.getPlugin<StateManagerAPI<TValues>>('state-manager') ?? null
       fieldRegistry = kernel.getPlugin<FieldRegistryAPI>('field-registry') ?? null
+
+      // reset() clears the submit state unless `keepSubmitCount` is set
+      unsubscribeReset = kernel.on('reset', (event) => {
+        if (event.name || event.options?.keepSubmitCount) return
+        _submitCount = 0
+        _isSubmitSuccessful = false
+      })
     },
 
     uninstall() {
+      unsubscribeReset?.()
+      unsubscribeReset = null
       _isSubmitting = false
       _isSubmitSuccessful = false
       _submitCount = 0

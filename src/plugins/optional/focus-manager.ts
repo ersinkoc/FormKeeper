@@ -59,6 +59,21 @@ export function createFocusManagerPlugin<TValues extends FieldValues>(
   let kernel: Kernel<TValues> | null = null
   let fieldRegistry: FieldRegistryAPI | null = null
   let focusedField: string | null = null
+  let mountTimer: ReturnType<typeof setTimeout> | null = null
+  let unsubscribeSubmitError: (() => void) | null = null
+
+  function onFocusIn(event: Event): void {
+    const target = event.target as HTMLElement
+    const fields = getFieldOrder()
+
+    for (const field of fields) {
+      const element = fieldRegistry?.getRef(field)
+      if (element === target) {
+        focusedField = field
+        break
+      }
+    }
+  }
 
   function scrollToElement(element: HTMLElement): void {
     if (options.scrollToField !== false && typeof element.scrollIntoView === 'function') {
@@ -171,36 +186,35 @@ export function createFocusManagerPlugin<TValues extends FieldValues>(
 
       // Focus first field on mount if enabled
       if (options.focusOnMount) {
-        setTimeout(() => {
+        mountTimer = setTimeout(() => {
+          mountTimer = null
           api.focusFirst()
         }, 0)
       }
 
       // Focus first error on validation failure
       if (options.focusOnError !== false) {
-        kernel.on('submit-error', () => {
+        unsubscribeSubmitError = kernel.on('submit-error', () => {
           api.focusFirstError()
         })
       }
 
       // Track focused field
       if (typeof document !== 'undefined') {
-        document.addEventListener('focusin', (event) => {
-          const target = event.target as HTMLElement
-          const fields = getFieldOrder()
-
-          for (const field of fields) {
-            const element = fieldRegistry?.getRef(field)
-            if (element === target) {
-              focusedField = field
-              break
-            }
-          }
-        })
+        document.addEventListener('focusin', onFocusIn)
       }
     },
 
     uninstall() {
+      if (mountTimer) {
+        clearTimeout(mountTimer)
+        mountTimer = null
+      }
+      unsubscribeSubmitError?.()
+      unsubscribeSubmitError = null
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('focusin', onFocusIn)
+      }
       kernel = null
       fieldRegistry = null
       focusedField = null
