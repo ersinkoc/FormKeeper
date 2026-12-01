@@ -45,8 +45,10 @@ export default function UseField() {
           <code className="text-primary">useField(name, options?)</code> takes the
           {' '}<a href="/docs/api/validation-rules" className="text-primary hover:underline">validation rules</a>{' '}
           (<code>required</code>, <code>min</code>, <code>max</code>, <code>minLength</code>,
-          {' '}<code>maxLength</code>, <code>pattern</code>, <code>validate</code>, <code>deps</code>).
-          The initial value comes from the form's <code>initialValues</code>.
+          {' '}<code>maxLength</code>, <code>pattern</code>, <code>validate</code>, <code>deps</code>)
+          and a <code>defaultValue</code>. The initial value comes from the form's <code>initialValues</code>;
+          when the field has none, <code>defaultValue</code> is written to the form values on mount (so it is
+          submitted and <code>reset()</code> restores it).
         </p>
       </section>
 
@@ -205,7 +207,7 @@ function Form() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <EmailField />
         <button type="submit">Submit</button>
       </form>

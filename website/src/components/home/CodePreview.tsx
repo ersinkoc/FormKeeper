@@ -13,7 +13,7 @@ function LoginForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <EmailField />
         <PasswordField />
         <button type="submit" disabled={form.formState.isSubmitting}>

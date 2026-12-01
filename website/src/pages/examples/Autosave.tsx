@@ -69,7 +69,7 @@ export function AutosaveForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-2xl mx-auto p-6">
+      <form onSubmit={form.handleSubmit} className="max-w-2xl mx-auto p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold">Write Post</h2>
           <div className="flex items-center gap-2 text-sm text-gray-500">

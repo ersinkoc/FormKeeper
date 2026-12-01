@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-01
+
+### Fixed
+- `handleSubmit` was typed `(e?: Event)`, so the README pattern `<form onSubmit={form.handleSubmit}>` failed to compile under strict TypeScript. It now accepts anything with an optional `preventDefault()` (DOM `Event`, React `FormEvent`; new exported type `SubmitEventLike`).
+- React: wizard step changes (`next()`, `back()`, `goToStep()`, `reset()`) did not re-render the component that calls `useForm`, so the UI stayed on the old step. `useForm` now re-renders on `step-change`.
+- `useField(name, { defaultValue })` ignored `defaultValue`, and `Controller`'s `defaultValue` was only displayed: neither was in the form values, so it was not submitted. When the field has no value, the default is now written to the form values and defaults on mount (not dirty; `reset()` restores it).
+- `required` accepted `false`, so an unchecked required checkbox passed validation. `false` now counts as missing (`0` is still a value).
+- `DevToolsPlugin({ enabled: false })` still exposed `window.__FORMKEEPER_DEVTOOLS__` and recorded snapshots. Disabled devtools now record nothing and set the window global only once `setEnabled(true)` is called (`setEnabled(false)` removes it).
+- `WizardStep.optional` had no effect. Leaving an optional step with `next()` / `goToStep()` no longer runs its field or custom validation (`submit()` still validates every registered field).
+- Clearing a `type="number"` input made `register()` return `value: NaN`, which React warns about when spread onto the input. The registration value is now `''` in that case (the form value stays `NaN`).
+- README: the API Reference and Getting Started links pointed to pages that do not exist.
+
 ## [1.1.0] - 2026-11-30
 
 ### Fixed

@@ -15,11 +15,20 @@ import type { FieldRegistryAPI } from './field-registry'
 import { notifyStateChange } from './shared'
 
 /**
+ * Anything with an optional `preventDefault()`: a DOM `Event`, React's
+ * `FormEvent`, Vue/Svelte submit events, or nothing at all.
+ */
+export interface SubmitEventLike {
+  preventDefault?(): void
+  stopPropagation?(): void
+}
+
+/**
  * Submit handler plugin API
  */
 export interface SubmitHandlerAPI<_TValues extends FieldValues = FieldValues> {
   submit(): Promise<void>
-  handleSubmit(e?: Event): Promise<void>
+  handleSubmit(e?: SubmitEventLike): Promise<void>
   isSubmitting(): boolean
   isSubmitSuccessful(): boolean
   getSubmitCount(): number
@@ -42,11 +51,9 @@ export function createSubmitHandlerPlugin<
   let unsubscribeReset: (() => void) | null = null
 
   const api: SubmitHandlerAPI<TValues> = {
-    async handleSubmit(e?: Event): Promise<void> {
-      if (e) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
+    async handleSubmit(e?: SubmitEventLike): Promise<void> {
+      e?.preventDefault?.()
+      e?.stopPropagation?.()
 
       await api.submit()
     },

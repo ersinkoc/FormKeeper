@@ -47,7 +47,7 @@ export function LiveNestedObjects() {
   return (
     <FormProvider form={form}>
       <form
-        onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}
+        onSubmit={form.handleSubmit}
         className="max-w-md mx-auto p-6 space-y-6"
       >
         <h2 className="text-2xl font-bold text-center mb-6">User Profile</h2>

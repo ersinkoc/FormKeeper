@@ -45,7 +45,8 @@ export function MultiStepWizard() {
 
   const wizard = form.getPlugin<WizardAPI>('wizard')!
 
-  // Re-render when the step changes
+  // Not needed in the component that calls useForm (it re-renders on step
+  // changes since 1.1.1); kept for children using useFormContext()
   const [currentStep, setCurrentStep] = useState(wizard.getCurrentStep())
   useEffect(() => form.on('step-change', (event) => setCurrentStep(event.to)), [form])
 
@@ -61,7 +62,7 @@ export function MultiStepWizard() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-md mx-auto p-6">
+      <form onSubmit={form.handleSubmit} className="max-w-md mx-auto p-6">
         {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex justify-between text-sm mb-2">

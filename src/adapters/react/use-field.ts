@@ -5,10 +5,28 @@
 
 import { useEffect, useSyncExternalStore, useCallback, useRef } from 'react'
 import { useFormContext } from './context'
+import type { Form } from '../../create-form'
+import type { StateManagerAPI } from '../../plugins/core/state-manager'
+import { setIn } from '../../utils/path'
 import type {
   FieldRegistration,
   ValidationRules,
 } from '../../types'
+
+/**
+ * Register a field-level default value: when the field has no value yet, the
+ * default becomes both its value and its default (so it is submitted, is not
+ * dirty, and `reset()` restores it).
+ * @internal
+ */
+export function applyFieldDefault(form: Form<any>, name: string, defaultValue: unknown): void {
+  if (defaultValue === undefined || form.getValues(name as any) !== undefined) return
+  const stateManager = form.getPlugin<StateManagerAPI<any>>('state-manager')
+  if (stateManager) {
+    stateManager.setDefaultValues(setIn(stateManager.getDefaultValues(), name, defaultValue))
+  }
+  form.setValue(name as any, defaultValue, { shouldDirty: false })
+}
 
 /**
  * useField options
@@ -61,6 +79,7 @@ export function useField(
   // Register field on mount, unregister on unmount (with shouldUnregister)
   useEffect(() => {
     form.register(name, optionsRef.current)
+    applyFieldDefault(form, name, optionsRef.current?.defaultValue)
 
     return () => {
       const formOptions = form.getOptions()
@@ -106,7 +125,8 @@ export function useField(
 
   return {
     register: () => form.register(name, optionsRef.current),
-    value: fieldState.value,
+    // Before the mount effect has stored it, show the field's defaultValue
+    value: fieldState.value === undefined ? options?.defaultValue : fieldState.value,
     error: fieldState.error,
     touched: fieldState.touched,
     dirty: fieldState.dirty,

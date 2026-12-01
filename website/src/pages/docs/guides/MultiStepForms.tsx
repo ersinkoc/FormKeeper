@@ -50,14 +50,14 @@ function CheckoutWizard() {
 
   const wizard = form.getPlugin<WizardAPI>('wizard')!
 
-  // The wizard emits 'step-change' (not a form state change): keep the
-  // current step in React state so the component re-renders
+  // useForm re-renders this component on step changes (since 1.1.1); the
+  // listener is only needed where the form comes from useFormContext()
   const [step, setStep] = useState(wizard.getCurrentStep())
   useEffect(() => form.on('step-change', (event) => setStep(event.to)), [form])
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <WizardSteps wizard={wizard} step={step} />
         <WizardContent wizard={wizard} step={step} />
         <WizardNavigation wizard={wizard} step={step} />

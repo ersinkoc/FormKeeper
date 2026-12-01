@@ -88,7 +88,10 @@ export function createFieldRegistryPlugin<
         onBlur: () => handleBlur(name),
         onFocus: () => handleFocus(name),
         get value() {
-          return stateManager()?.getValue(name)
+          const value = stateManager()?.getValue(name)
+          // A cleared type="number" input reads as NaN; bind it as '' so
+          // `<input {...register('age')} />` does not get value={NaN}
+          return typeof value === 'number' && Number.isNaN(value) ? '' : value
         },
       }
     },

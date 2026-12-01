@@ -81,7 +81,7 @@ function OrderForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <CustomerField />
         <ItemsList />
         <OrderTotal />

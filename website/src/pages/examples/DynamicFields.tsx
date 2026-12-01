@@ -27,7 +27,7 @@ export function DynamicFieldsForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-lg mx-auto p-6 space-y-6">
+      <form onSubmit={form.handleSubmit} className="max-w-lg mx-auto p-6 space-y-6">
         <h2 className="text-2xl font-bold">Create Team</h2>
 
         <TeamNameField />

@@ -27,4 +27,5 @@ export {
 export {
   createSubmitHandlerPlugin,
   type SubmitHandlerAPI,
+  type SubmitEventLike,
 } from './submit-handler'

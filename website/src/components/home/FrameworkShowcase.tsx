@@ -17,7 +17,7 @@ function ContactForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <ContactFields />
         <button type="submit" disabled={form.formState.isSubmitting}>Send</button>
       </form>

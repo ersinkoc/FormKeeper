@@ -55,7 +55,7 @@ function App() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         {/* fields */}
       </form>
     </FormProvider>
@@ -257,7 +257,7 @@ export function ContactPage() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="space-y-4">
+      <form onSubmit={form.handleSubmit} className="space-y-4">
         <NameField />
         <EmailField />
         <MessageField />

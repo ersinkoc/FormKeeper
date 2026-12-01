@@ -41,7 +41,7 @@ export function SchemaValidationForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-md mx-auto p-6 space-y-4">
+      <form onSubmit={form.handleSubmit} className="max-w-md mx-auto p-6 space-y-4">
         <h2 className="text-2xl font-bold">User Profile</h2>
 
         <NameField />

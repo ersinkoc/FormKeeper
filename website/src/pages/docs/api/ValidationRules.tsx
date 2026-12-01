@@ -24,9 +24,9 @@ form.register('name', { required: true })
 // With custom message
 form.register('name', { required: 'Name is required' })
 
-// Empty means: undefined, null, '', NaN or an empty array.
-// false is a value: for a checkbox that must be checked use
-// validate: (v) => v === true || 'You must accept the terms'`}</CodeBlock>
+// Empty means: undefined, null, '', false, NaN or an empty array.
+// So a required checkbox must be checked (0 is still a value):
+form.register('terms', { required: 'You must accept the terms' })`}</CodeBlock>
 
       <h3>min / max</h3>
       <p>Validates numeric minimum and maximum values.</p>

@@ -28,7 +28,7 @@ function ConditionalForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <ShippingSection />
         <BillingSection />
         <button type="submit">Submit</button>
@@ -222,7 +222,7 @@ function SchemaForm({ schema }: { schema: FieldSchema[] }) {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         {schema.map(fieldSchema => (
           <DynamicField key={fieldSchema.name} schema={fieldSchema} />
         ))}

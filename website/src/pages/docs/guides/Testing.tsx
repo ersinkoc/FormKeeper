@@ -38,7 +38,7 @@ function TestForm({ initialValues, onSubmit }: TestFormProps) {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <EmailField />
         <button type="submit" disabled={form.formState.isSubmitting}>Submit</button>
       </form>

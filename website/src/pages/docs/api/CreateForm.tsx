@@ -156,7 +156,7 @@ form.isDirty(name?: string): boolean // no name: is any field dirty?`}
         <CodeBlock
           code={`// Submit form (validates first; calls onSubmit only when valid)
 form.submit(): Promise<void>
-form.handleSubmit(e?: Event): Promise<void> // calls e.preventDefault(), then submit()
+form.handleSubmit(e?: { preventDefault?(): void }): Promise<void> // DOM Event or React FormEvent; calls e.preventDefault(), then submit()
 
 // Submission state
 form.isSubmitting(): boolean

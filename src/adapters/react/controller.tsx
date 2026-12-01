@@ -3,8 +3,8 @@
  * For controlled custom components
  */
 
-import { useMemo, type ReactElement } from 'react'
-import { useField } from './use-field'
+import { useEffect, useMemo, useRef, type ReactElement } from 'react'
+import { applyFieldDefault, useField } from './use-field'
 import { useFormContext } from './context'
 import type { ValidationRules, FormState } from '../../types'
 
@@ -61,6 +61,13 @@ export function Controller({
   // Like useField, the rules given on mount are used.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const registration = useMemo(() => form.register(name, rules), [form, name])
+
+  // Store the default in the form values (so it is submitted), once per field
+  const defaultRef = useRef(defaultValue)
+  defaultRef.current = defaultValue
+  useEffect(() => {
+    applyFieldDefault(form, name, defaultRef.current)
+  }, [form, name])
 
   const renderProps: ControllerRenderProps = {
     field: {

@@ -112,7 +112,7 @@ function ProfileForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <PersonalSection />
         <AddressSection />
         <NotificationSettings />

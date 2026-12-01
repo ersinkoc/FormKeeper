@@ -28,7 +28,7 @@ export default function UseForm() {
   })
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+    <form onSubmit={form.handleSubmit}>
       {/* form fields */}
     </form>
   )
@@ -147,7 +147,7 @@ export default function UseForm() {
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>handleSubmit</code></td>
                 <td className="px-4 py-2 text-muted-foreground">(e?: Event) =&gt; Promise</td>
-                <td className="px-4 py-2 text-muted-foreground">Submit handler; typed for DOM events, so in JSX use <code>{'onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}'}</code></td>
+                <td className="px-4 py-2 text-muted-foreground">Submit handler for <code>{'<form onSubmit={form.handleSubmit}>'}</code>: accepts a DOM <code>Event</code> or React <code>FormEvent</code> and calls <code>preventDefault()</code></td>
               </tr>
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>formState</code></td>

@@ -4,7 +4,7 @@
   <h3>Zero-dependency headless form state manager</h3>
   <p>
     <a href="https://formkeeper.oxog.dev">Documentation</a> •
-    <a href="https://formkeeper.oxog.dev/docs/getting-started">Getting Started</a> •
+    <a href="https://formkeeper.oxog.dev/docs/quick-start">Getting Started</a> •
     <a href="https://formkeeper.oxog.dev/examples">Examples</a> •
     <a href="https://formkeeper.oxog.dev/playground">Playground</a>
   </p>
@@ -120,7 +120,7 @@ document.querySelector('form').addEventListener('submit', form.handleSubmit)
 Visit [formkeeper.oxog.dev](https://formkeeper.oxog.dev) for full documentation including:
 
 - 📖 **[Complete Guides](https://formkeeper.oxog.dev/docs)** - Getting started, core concepts, and tutorials
-- 🔍 **[API Reference](https://formkeeper.oxog.dev/api)** - Detailed API documentation
+- 🔍 **[API Reference](https://formkeeper.oxog.dev/docs/api)** - Detailed API documentation
 - 💡 **[Examples](https://formkeeper.oxog.dev/examples)** - Real-world usage examples
 - 🎮 **[Playground](https://formkeeper.oxog.dev/playground)** - Try FormKeeper live in your browser
 

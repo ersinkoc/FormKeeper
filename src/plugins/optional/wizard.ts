@@ -22,7 +22,10 @@ export interface WizardStep {
   fields: string[]
   /** Custom validation function for the step */
   validate?: () => Promise<boolean> | boolean
-  /** Step is optional (can be skipped) */
+  /**
+   * Step is optional: leaving it with next()/goToStep() does not run its field
+   * or custom validation. (submit() still validates every registered field.)
+   */
   optional?: boolean
 }
 
@@ -90,6 +93,9 @@ export function createWizardPlugin<TValues extends FieldValues>(
 
     const step = options.steps[currentStep]
     if (!step) return false
+
+    // Optional steps can be left without validating them
+    if (step.optional) return true
 
     // Run custom step validation if provided
     if (step.validate) {

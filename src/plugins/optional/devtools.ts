@@ -143,7 +143,23 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
     }
   }
 
+  // Expose to window for browser devtools (only while enabled)
+  function exposeGlobal(): void {
+    if (typeof window !== 'undefined' && kernel) {
+      ;(window as any).__FORMKEEPER_DEVTOOLS__ = api
+    }
+  }
+
+  function removeGlobal(): void {
+    if (typeof window !== 'undefined' && (window as any).__FORMKEEPER_DEVTOOLS__ === api) {
+      delete (window as any).__FORMKEEPER_DEVTOOLS__
+    }
+  }
+
   function handleEvent(event: FormEvent<TValues>): void {
+    // Disabled devtools record nothing (no logs, no snapshots)
+    if (!enabled) return
+
     log(event.type, event)
 
     // Create snapshot on significant events
@@ -178,6 +194,8 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
 
     setEnabled(value: boolean): void {
       enabled = value
+      if (enabled) exposeGlobal()
+      else removeGlobal()
     },
 
     isEnabled(): boolean {
@@ -242,10 +260,7 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
         subscriptions.push(kernel.on(eventType as any, handleEvent as any))
       }
 
-      // Expose to window for browser devtools
-      if (typeof window !== 'undefined') {
-        ;(window as any).__FORMKEEPER_DEVTOOLS__ = api
-      }
+      if (enabled) exposeGlobal()
 
       log('plugin-installed', { name: 'devtools' })
     },
@@ -254,10 +269,7 @@ export function createDevToolsPlugin<TValues extends FieldValues>(
       log('plugin-uninstalled', { name: 'devtools' })
       subscriptions.splice(0).forEach((unsubscribe) => unsubscribe())
 
-      // Remove from window
-      if (typeof window !== 'undefined' && (window as any).__FORMKEEPER_DEVTOOLS__ === api) {
-        delete (window as any).__FORMKEEPER_DEVTOOLS__
-      }
+      removeGlobal()
 
       kernel = null
       stateManager = null

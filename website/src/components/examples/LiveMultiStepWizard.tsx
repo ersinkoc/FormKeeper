@@ -1,6 +1,6 @@
 import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
 import { WizardPlugin, type WizardAPI } from '@oxog/formkeeper/plugins'
-import { useState, useEffect, FormEvent } from 'react'
+import { useState, useEffect } from 'react'
 import { ChevronLeft, ChevronRight, Check } from 'lucide-react'
 
 interface WizardValues {
@@ -99,7 +99,7 @@ export function LiveMultiStepWizard() {
           Step {currentStep}: {steps[currentStep - 1].title}
         </p>
 
-        <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); form.handleSubmit() }}>
+        <form onSubmit={form.handleSubmit}>
           {/* Step 1: Personal Info */}
           {currentStep === 1 && <PersonalInfoStep />}
 

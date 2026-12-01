@@ -6,6 +6,7 @@
 
 // Main factory
 export { createForm, type Form } from './create-form'
+export type { SubmitEventLike } from './plugins/core/submit-handler'
 
 // Type exports
 export type {

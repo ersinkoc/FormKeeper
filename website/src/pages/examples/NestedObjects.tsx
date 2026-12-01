@@ -45,7 +45,7 @@ export function NestedObjectsForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-lg mx-auto p-6 space-y-8">
+      <form onSubmit={form.handleSubmit} className="max-w-lg mx-auto p-6 space-y-8">
         <h2 className="text-2xl font-bold">Edit Profile</h2>
 
         <PersonalSection />

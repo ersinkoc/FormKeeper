@@ -16,6 +16,7 @@ import {
   type ValidationEngineAPI,
   type ArrayFieldsAPI,
   type SubmitHandlerAPI,
+  type SubmitEventLike,
 } from './plugins/core'
 import type {
   FormOptions,
@@ -83,7 +84,8 @@ export interface Form<TValues extends FieldValues = FieldValues> {
 
   // Submit
   submit(): Promise<void>
-  handleSubmit(e?: Event): Promise<void>
+  /** Accepts a DOM `Event` or React's `FormEvent`: `<form onSubmit={form.handleSubmit}>` */
+  handleSubmit(e?: SubmitEventLike): Promise<void>
   isSubmitting(): boolean
   isSubmitSuccessful(): boolean
   getSubmitCount(): number

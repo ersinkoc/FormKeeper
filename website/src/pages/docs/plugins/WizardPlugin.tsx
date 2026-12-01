@@ -110,8 +110,9 @@ const form = useForm({
         <p className="text-muted-foreground mb-4">
           Each step is <code>{'{ id, title, fields, validate?, optional? }'}</code>: <code>fields</code> are
           the field names validated by <code>next()</code>, and <code>validate</code> is an extra
-          {' '}<code>() =&gt; boolean | Promise&lt;boolean&gt;</code> check for the step. The
-          {' '}<code>optional</code> flag is accepted but currently has no effect.
+          {' '}<code>() =&gt; boolean | Promise&lt;boolean&gt;</code> check for the step. An
+          {' '}<code>optional</code> step is not validated when leaving it with <code>next()</code> /
+          {' '}<code>goToStep()</code> (<code>submit()</code> still validates all registered fields).
         </p>
       </section>
 
@@ -192,7 +193,8 @@ export function CheckoutWizard() {
 
   const wizard = form.getPlugin<WizardAPI>('wizard')!
 
-  // Step changes are not form state changes: re-render on 'step-change'
+  // useForm re-renders this component on step changes (since 1.1.1); the
+  // listener is only needed where the form comes from useFormContext()
   const [currentStep, setCurrentStep] = useState(wizard.getCurrentStep())
   useEffect(() => form.on('step-change', (event) => setCurrentStep(event.to)), [form])
 
@@ -237,7 +239,7 @@ export function CheckoutWizard() {
         </div>
 
         {/* Step Content */}
-        <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+        <form onSubmit={form.handleSubmit}>
           {currentStep === 0 && <PersonalInfoStep />}
           {currentStep === 1 && <AddressStep />}
           {currentStep === 2 && <PaymentStep />}

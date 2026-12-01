@@ -304,6 +304,8 @@ export function createValidationEnginePlugin<
         value === undefined ||
         value === null ||
         value === '' ||
+        // An unchecked checkbox: `required` means it must be checked
+        value === false ||
         (typeof value === 'number' && Number.isNaN(value)) ||
         (Array.isArray(value) && value.length === 0)
 

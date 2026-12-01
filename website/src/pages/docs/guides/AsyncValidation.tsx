@@ -214,7 +214,7 @@ form.register('email', {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         {rootError && (
           <div className="error-banner">{rootError}</div>
         )}

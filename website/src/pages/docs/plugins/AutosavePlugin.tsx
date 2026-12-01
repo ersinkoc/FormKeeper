@@ -157,7 +157,7 @@ export function DocumentEditor() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <div className="flex items-center justify-between mb-4">
           <h1>Edit Document</h1>
           <SaveIndicator status={saveStatus} />

@@ -53,7 +53,7 @@ function DateField() {
         props={[
           { name: 'name', type: 'string', required: true, description: 'Field name (supports dot notation)' },
           { name: 'rules', type: 'ValidationRules', description: 'Validation rules' },
-          { name: 'defaultValue', type: 'any', description: 'Shown as field.value while the form value is undefined/null. It is not written to the form values, so put real defaults in initialValues' },
+          { name: 'defaultValue', type: 'any', description: 'Written to the form values (and their defaults) on mount when the field has no value, so it is submitted and reset() restores it' },
           { name: 'render', type: '(props: ControllerRenderProps) => ReactElement', required: true, description: 'Render function for the controlled component' },
         ]}
       />

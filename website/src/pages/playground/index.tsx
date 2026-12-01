@@ -41,7 +41,7 @@ export function LoginForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <EmailField />
         <PasswordField />
         <button type="submit" disabled={form.formState.isSubmitting}>
@@ -110,7 +110,7 @@ export function RegistrationForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <UsernameField />
         <PasswordField />
         <ConfirmPasswordField />
@@ -160,7 +160,7 @@ export function TodoForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <TitleField />
         <ItemsList />
         <button type="submit">Save List</button>
@@ -249,7 +249,7 @@ export function WizardForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         {/* Progress indicator */}
         <div className="progress">Step {step} of 3</div>
 

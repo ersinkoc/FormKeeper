@@ -32,7 +32,7 @@ function ShoppingList() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+      <form onSubmit={form.handleSubmit}>
         <ItemsList />
         <button type="submit">Save</button>
       </form>
@@ -205,7 +205,7 @@ export function TodoList() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="space-y-4">
+      <form onSubmit={form.handleSubmit} className="space-y-4">
         <TitleField />
         <TodoItems />
 

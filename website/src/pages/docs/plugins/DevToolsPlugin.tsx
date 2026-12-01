@@ -44,8 +44,9 @@ const form = useForm({
               <h4 className="font-semibold mb-1">Production Warning</h4>
               <p className="text-sm text-muted-foreground">
                 Do not add DevToolsPlugin in production builds: it keeps an event log and
-                exposes the form's values on <code>window.__FORMKEEPER_DEVTOOLS__</code>
-                (also when <code>enabled: false</code>).
+                exposes the form's values on <code>window.__FORMKEEPER_DEVTOOLS__</code>.
+                With <code>enabled: false</code> it records nothing and does not set the
+                window global until <code>setEnabled(true)</code> is called.
               </p>
             </div>
           </CardContent>

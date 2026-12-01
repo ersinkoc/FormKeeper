@@ -86,16 +86,35 @@ export function useForm<TValues extends FieldValues = FieldValues>(
 
   // Cache the snapshot to prevent unnecessary re-renders
   const snapshotRef = useRef<FormState<TValues> | null>(null)
+  // Bumped on wizard step changes: they change no form state, but components
+  // reading the wizard API during render must re-render
+  const stepVersionRef = useRef(0)
+  const snapshotStepVersionRef = useRef(0)
 
   const subscribe = useCallback(
-    (callback: () => void) => form.on('state-change', callback),
+    (callback: () => void) => {
+      const offState = form.on('state-change', callback)
+      const offStep = form.on('step-change', () => {
+        stepVersionRef.current++
+        callback()
+      })
+      return () => {
+        offState()
+        offStep()
+      }
+    },
     [form]
   )
 
   const getSnapshot = useCallback((): FormState<TValues> => {
     const next = readFormState(form)
-    if (!snapshotRef.current || !shallowEqual(snapshotRef.current as any, next as any)) {
+    if (
+      !snapshotRef.current ||
+      snapshotStepVersionRef.current !== stepVersionRef.current ||
+      !shallowEqual(snapshotRef.current as any, next as any)
+    ) {
       snapshotRef.current = next
+      snapshotStepVersionRef.current = stepVersionRef.current
     }
     return snapshotRef.current
   }, [form])

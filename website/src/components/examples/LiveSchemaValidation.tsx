@@ -74,7 +74,7 @@ export function LiveSchemaValidation() {
   return (
     <FormProvider form={form}>
       <form
-        onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}
+        onSubmit={form.handleSubmit}
         className="max-w-md mx-auto p-6 space-y-4"
       >
         <div className="flex items-center justify-center gap-2 mb-6">
