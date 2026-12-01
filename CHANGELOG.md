@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-01
+
+### Fixed
+- `require('@oxog/formkeeper/svelte')` failed with `ERR_REQUIRE_ESM` on Node versions without `require(esm)` (Node 18, Node 20 before 20.19): the adapter imported `readable` from `svelte/store` at runtime, and Svelte ships ESM only. The stores now implement the Svelte store contract themselves (same behaviour: lazy start on the first subscriber, stop after the last, objects always notify), so the adapter no longer loads `svelte` at runtime. Types still come from `svelte/store`.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

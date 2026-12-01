@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { readable, type Readable } from 'svelte/store'
+import type { Readable } from 'svelte/store'
 import { createForm, type Form } from '../../create-form'
 import type {
   FormOptions,
@@ -12,6 +12,46 @@ import type {
   FormState,
   ValidationRules,
 } from '../../types'
+
+/** Svelte's change check: objects and functions always count as changed. */
+function safeNotEqual(a: unknown, b: unknown): boolean {
+  return a != a ? b == b : a !== b || (a !== null && typeof a === 'object') || typeof a === 'function'
+}
+
+/**
+ * A readable store following the Svelte store contract, equivalent to
+ * `readable` from `svelte/store`. Implemented here so the adapter has no
+ * runtime import of `svelte`, whose ESM-only builds cannot be `require()`d
+ * from the CommonJS entry on Node versions without `require(esm)`.
+ */
+function readable<T>(value: T, start: (set: (value: T) => void) => () => void): Readable<T> {
+  let current = value
+  let stop: (() => void) | null = null
+  // One entry per subscribe() call, so the same callback may subscribe twice
+  const subscribers = new Set<{ run: (value: T) => void }>()
+
+  const set = (next: T): void => {
+    if (!safeNotEqual(current, next)) return
+    current = next
+    if (stop) for (const subscriber of [...subscribers]) subscriber.run(current)
+  }
+
+  return {
+    subscribe(run) {
+      const subscriber = { run }
+      subscribers.add(subscriber)
+      if (subscribers.size === 1) stop = start(set)
+      run(current)
+      return () => {
+        subscribers.delete(subscriber)
+        if (subscribers.size === 0 && stop) {
+          stop()
+          stop = null
+        }
+      }
+    },
+  }
+}
 
 /**
  * Form store value
