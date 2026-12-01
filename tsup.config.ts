@@ -18,6 +18,10 @@ export default defineConfig({
   // of being copied into every entry
   splitting: true,
   sourcemap: true,
+  // The 1.x output level (tsconfig target was ES2020)
+  target: 'es2020',
+  // Exported functions and classes keep their names in the minified build
+  keepNames: true,
 
   external: [
     'react',

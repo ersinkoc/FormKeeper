@@ -6,7 +6,6 @@
 import type {
   Plugin,
   FieldValues,
-  FormErrors,
 } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from './validation-engine'
@@ -82,7 +81,7 @@ export function createSubmitHandlerPlugin<
         const isValid = validationEngine ? await validationEngine.validate() : true
 
         if (!isValid) {
-          const errors = validationEngine?.getErrors() ?? ({} as FormErrors<TValues>)
+          const errors = validationEngine?.getErrors() ?? {}
 
           // Mark all registered fields as touched so errors are displayed
           if (fieldRegistry) {

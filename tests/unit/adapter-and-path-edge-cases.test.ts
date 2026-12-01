@@ -139,8 +139,8 @@ describe('path helpers on unusual input', () => {
   })
 
   it('setIn on a non-object source starts from an empty object', () => {
-    expect(setIn(null as unknown, 'a.b', 1)).toEqual({ a: { b: 1 } })
-    expect(setIn(5 as unknown, '0', 'x')).toEqual({ 0: 'x' })
+    expect(setIn(null, 'a.b', 1)).toEqual({ a: { b: 1 } })
+    expect(setIn(5, '0', 'x')).toEqual({ 0: 'x' })
   })
 
   it('unsetIn through a primitive leaves the source as is', () => {
@@ -169,6 +169,7 @@ describe('validation engine edge cases', () => {
     form.on('error', () => {})
     form.register('a', {
       validate: () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- a non-Error throw on purpose
         throw 'nope'
       },
     })

@@ -107,7 +107,7 @@ export function createArrayFieldsPlugin<
     if (!state) return
     const prev = state.fields
     state.fields = currentArray(name).map((item, i) =>
-      toField(item, !regenerateIds && prev[i] ? prev[i]!.id : generateId())
+      toField(item, !regenerateIds && prev[i] ? prev[i].id : generateId())
     )
   }
 
@@ -256,7 +256,7 @@ export function createArrayFieldsPlugin<
       name,
       array.filter(keep),
       state.fields.filter(keep),
-      (identity(array.length) as IndexMap).filter(keep)
+      identity(array.length).filter(keep)
     )
   }
 

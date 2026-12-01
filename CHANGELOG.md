@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `@types/react` is declared as an optional peer dependency (like `react`): the
+  types of `@oxog/formkeeper/react` import React's types, which React 19 no longer
+  bundles.
+- Exported functions and classes keep their names in the minified build
+  (`Kernel.name === 'Kernel'`, `useField.name === 'useField'`); 1.1.2 renamed them
+  to single letters.
+- The top-level `types` field now points to `./dist/index.d.cts`, matching `main`
+  (`./dist/index.cjs`); `exports` already gave each format its own types.
+- The `/plugins`, `/react`, `/vue` and `/svelte` subpaths now have types under
+  TypeScript's `moduleResolution: "node"` too (`typesVersions`).
+- `"sideEffects": false` is declared, so bundlers can drop unused exports.
+- `engines.node` is `>=18` (was `>=18.0.0`, same range).
+
+### Internal
+- Tooling: adopted oxog-standard (managed CI and Trusted Publishing release
+  workflow, ESLint 10 flat config with typescript-eslint recommended-type-checked
+  and the React hooks rules, packed-archive checks with publint and Are The Types
+  Wrong). The no-unsafe-* rules are off for `src`, following the existing policy
+  of `any`-typed form values; redundant type assertions were removed (the emitted
+  declarations are unchanged).
+
 ## [1.1.2] - 2026-12-01
 
 ### Fixed

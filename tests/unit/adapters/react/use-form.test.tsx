@@ -107,7 +107,7 @@ describe('useForm', () => {
     expect(result.current.formState.isSubmitting).toBe(false)
 
     act(() => {
-      result.current.submit()
+      void result.current.submit()
     })
 
     await waitFor(() => {

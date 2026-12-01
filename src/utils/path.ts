@@ -184,12 +184,10 @@ export function unsetIn<T>(obj: T, path: string): T {
     const key = keys[index]!
     if (!hasOwn(container, key)) return container
 
-    let nextChild: any
-    if (index === keys.length - 1) {
-      nextChild = undefined
-    } else {
+    // Below the last key, the child is updated in place of being removed
+    if (index !== keys.length - 1) {
       const child = container[key]
-      nextChild = remove(child, index + 1)
+      const nextChild = remove(child, index + 1)
       if (nextChild === child) return container
       if (!isEmptyContainer(nextChild)) {
         const copy = Array.isArray(container) ? container.slice() : { ...container }
@@ -200,6 +198,7 @@ export function unsetIn<T>(obj: T, path: string): T {
 
     if (Array.isArray(container)) {
       const copy = container.slice()
+      // eslint-disable-next-line @typescript-eslint/no-array-delete -- leaves a hole: later items keep their indices
       delete copy[Number(key)]
       return copy
     }

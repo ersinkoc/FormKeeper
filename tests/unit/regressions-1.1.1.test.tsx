@@ -17,6 +17,7 @@ describe('1.1.1 regressions', () => {
       const form = createForm({ initialValues: { a: '' }, onSubmit })
       // Compile-time check (tsconfig.test.json is strict): 1.1.0 typed the
       // parameter as DOM Event, so this assignment failed to compile.
+      // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the assignment is what this test checks
       const handler: (e: ReactFormEvent<HTMLFormElement>) => void = form.handleSubmit
       const preventDefault = vi.fn()
       handler({ preventDefault, stopPropagation: vi.fn() } as unknown as ReactFormEvent<HTMLFormElement>)
@@ -34,7 +35,11 @@ describe('1.1.1 regressions', () => {
       function App() {
         const form = useForm({ initialValues: { name: 'x' }, onSubmit })
         return (
-          <form onSubmit={form.handleSubmit} data-testid="f">
+          <form
+            // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the documented usage this test checks
+            onSubmit={form.handleSubmit}
+            data-testid="f"
+          >
             <button type="submit">go</button>
           </form>
         )
@@ -238,7 +243,7 @@ describe('1.1.1 regressions', () => {
       render(<N />)
       act(() => form.setValue('age', NaN))
       expect(errors.mock.calls.filter((args) => String(args[0]).includes('NaN'))).toEqual([])
-      expect((screen.getByTestId('age') as HTMLInputElement).value).toBe('')
+      expect(screen.getByTestId<HTMLInputElement>('age').value).toBe('')
       errors.mockRestore()
     })
   })

@@ -55,8 +55,8 @@ export class PluginRegistry<TValues extends FieldValues = FieldValues> {
     pluginsArray.forEach((plugin) => {
       try {
         const result = plugin.uninstall()
-        if (result && typeof (result as Promise<void>).catch === 'function') {
-          ;(result as Promise<void>).catch((error) => {
+        if (result && typeof result.catch === 'function') {
+          result.catch((error) => {
             console.error(`Error uninstalling plugin "${plugin.name}":`, error)
           })
         }

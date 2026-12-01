@@ -71,8 +71,8 @@ export class Kernel<TValues extends FieldValues = FieldValues> {
     }
 
     // Async install: report failures instead of leaving an unhandled rejection
-    if (result && typeof (result as Promise<void>).catch === 'function') {
-      ;(result as Promise<void>).catch((error: unknown) => {
+    if (result && typeof result.catch === 'function') {
+      result.catch((error: unknown) => {
         this.emitError(error, `plugin:${plugin.name}:install`)
       })
     }
@@ -87,8 +87,8 @@ export class Kernel<TValues extends FieldValues = FieldValues> {
     if (plugin) {
       try {
         const result = plugin.uninstall()
-        if (result && typeof (result as Promise<void>).catch === 'function') {
-          ;(result as Promise<void>).catch((error: unknown) => {
+        if (result && typeof result.catch === 'function') {
+          result.catch((error: unknown) => {
             this.emitError(error, `plugin:${name}:uninstall`)
           })
         }

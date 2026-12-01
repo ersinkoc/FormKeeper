@@ -6,9 +6,10 @@
  * now follow the Svelte store contract without importing `svelte`.
  */
 import { get } from 'svelte/store'
+import type * as SvelteStore from 'svelte/store'
 
 vi.mock('svelte/store', async (original) => {
-  const actual = await original<typeof import('svelte/store')>()
+  const actual = await original<typeof SvelteStore>()
   return {
     ...actual,
     readable: () => {

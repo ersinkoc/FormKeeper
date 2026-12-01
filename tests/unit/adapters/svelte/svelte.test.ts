@@ -69,7 +69,7 @@ describe('Svelte adapter', () => {
     expect(get(store).values.items).toEqual([1])
     store.clearErrors()
     expect(get(store).errors).toEqual({})
-    store.handleSubmit()
+    void store.handleSubmit()
     store.destroy()
   })
 })

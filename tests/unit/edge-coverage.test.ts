@@ -180,7 +180,7 @@ describe('Edge Coverage Tests', () => {
         onSubmit: vi.fn(),
       })
 
-      const submitHandler = form.getPlugin('submit-handler') as any
+      const submitHandler = form.getPlugin<any>('submit-handler')
 
       submitHandler?.setSubmitting(true)
       expect(form.isSubmitting()).toBe(true)
@@ -238,7 +238,7 @@ describe('Edge Coverage Tests', () => {
       form.register('newField') // Second registration
 
       // Field should be registered successfully
-      const fieldRegistry = form.getPlugin('field-registry') as any
+      const fieldRegistry = form.getPlugin<any>('field-registry')
       expect(fieldRegistry?.isRegistered('newField')).toBe(true)
     })
   })
@@ -250,7 +250,7 @@ describe('Edge Coverage Tests', () => {
         onSubmit: vi.fn(),
       })
 
-      const stateManager = form.getPlugin('state-manager') as any
+      const stateManager = form.getPlugin<any>('state-manager')
 
       const defaults = stateManager?.getDefaultValues()
       expect(defaults).toEqual({ email: 'test@example.com' })
@@ -262,7 +262,7 @@ describe('Edge Coverage Tests', () => {
         onSubmit: vi.fn(),
       })
 
-      const stateManager = form.getPlugin('state-manager') as any
+      const stateManager = form.getPlugin<any>('state-manager')
 
       stateManager?.setDefaultValues({ email: 'new@example.com' })
 
@@ -376,7 +376,7 @@ describe('Edge Coverage Tests', () => {
 
       const element = document.createElement('div')
       const registration = form.register('email')
-      registration.ref(element as any)
+      registration.ref(element)
 
       // Should not throw
       expect(() => form.setFocus('email')).not.toThrow()

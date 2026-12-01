@@ -15,7 +15,7 @@ import type {
 
 /** Svelte's change check: objects and functions always count as changed. */
 function safeNotEqual(a: unknown, b: unknown): boolean {
-  return a != a ? b == b : a !== b || (a !== null && typeof a === 'object') || typeof a === 'function'
+  return a !== a ? b === b : a !== b || (a !== null && typeof a === 'object') || typeof a === 'function'
 }
 
 /**
@@ -214,7 +214,7 @@ export function formState<TValues extends FieldValues>(
   return readable<FormState<TValues>>(readState(form), (set) => {
     set(readState(form))
     return form.on('state-change', (event) => {
-      set(event.state as FormState<TValues>)
+      set(event.state)
     })
   })
 }

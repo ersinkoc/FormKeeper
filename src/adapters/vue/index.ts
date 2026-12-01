@@ -277,7 +277,7 @@ export function useFormState<TValues extends FieldValues = FieldValues>(): Ref<F
   const state = shallowRef<FormState<TValues>>(readState(form))
 
   const off = form.on('state-change', (event) => {
-    state.value = event.state as FormState<TValues>
+    state.value = event.state
   })
   onDispose(off)
 

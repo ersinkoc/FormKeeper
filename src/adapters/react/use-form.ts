@@ -128,7 +128,7 @@ export function useForm<TValues extends FieldValues = FieldValues>(
     returnValueRef.current = {
       ...form,
       formState,
-    } as UseFormReturn<TValues>
+    }
   }
 
   // Update formState on the existing object

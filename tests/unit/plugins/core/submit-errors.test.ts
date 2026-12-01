@@ -116,7 +116,7 @@ describe('Submit Error Handling', () => {
 
     const emailElement = document.createElement('div') // div doesn't have focus
     const registration = form.register('email', { required: 'Email is required' })
-    registration.ref(emailElement as any)
+    registration.ref(emailElement)
 
     await expect(form.submit()).resolves.not.toThrow()
   })

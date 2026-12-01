@@ -165,21 +165,21 @@ export function createForm<TValues extends FieldValues = FieldValues>(
 
     // Errors
     getErrors: validationEngine.getErrors.bind(validationEngine),
-    getError: validationEngine.getError.bind(validationEngine) as any,
-    setError: validationEngine.setError.bind(validationEngine) as any,
-    clearError: validationEngine.clearError.bind(validationEngine) as any,
+    getError: validationEngine.getError.bind(validationEngine),
+    setError: validationEngine.setError.bind(validationEngine),
+    clearError: validationEngine.clearError.bind(validationEngine),
     clearErrors: validationEngine.clearErrors.bind(validationEngine),
 
     // Touched & Dirty
     getTouched: stateManager.getTouched.bind(stateManager),
-    isTouched: stateManager.isTouched.bind(stateManager) as any,
-    setTouched: stateManager.setTouched.bind(stateManager) as any,
+    isTouched: stateManager.isTouched.bind(stateManager),
+    setTouched: stateManager.setTouched.bind(stateManager),
     getDirty: stateManager.getDirty.bind(stateManager),
-    isDirty: stateManager.isDirty.bind(stateManager) as any,
+    isDirty: stateManager.isDirty.bind(stateManager),
 
     // Validation
     validate: validationEngine.validate.bind(validationEngine),
-    validateField: validationEngine.validateField.bind(validationEngine) as any,
+    validateField: validationEngine.validateField.bind(validationEngine),
     isValid: validationEngine.isValid.bind(validationEngine),
     isValidating: validationEngine.isValidating.bind(validationEngine),
     isFieldValidating: validationEngine.isFieldValidating.bind(validationEngine),
@@ -193,7 +193,7 @@ export function createForm<TValues extends FieldValues = FieldValues>(
 
     // Reset
     reset: stateManager.reset.bind(stateManager),
-    resetField: stateManager.resetField.bind(stateManager) as any,
+    resetField: stateManager.resetField.bind(stateManager),
 
     // Watch
     watch: ((nameOrCallback: any, callback?: any) => {
@@ -242,7 +242,7 @@ export function createForm<TValues extends FieldValues = FieldValues>(
       if (element && typeof element.focus === 'function') {
         element.focus()
       }
-    }) as any,
+    }),
 
     // Array fields
     useFieldArray: arrayFields.useFieldArray.bind(arrayFields) as any,

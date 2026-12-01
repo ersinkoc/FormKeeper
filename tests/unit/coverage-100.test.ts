@@ -189,8 +189,8 @@ describe('100% Coverage Tests', () => {
       })
 
       // Trigger multiple validations rapidly
-      form.validateField('search')
-      form.validateField('search')
+      void form.validateField('search')
+      void form.validateField('search')
       await form.validateField('search')
 
       // All were called but only last should complete normally
@@ -325,7 +325,7 @@ describe('100% Coverage Tests', () => {
 
     it('should initialize array with empty array when getValue returns undefined', () => {
       const form = createForm({
-        initialValues: {} as { items?: any[] },
+        initialValues: {},
         onSubmit: async () => {},
       })
 
@@ -465,8 +465,6 @@ describe('100% Coverage Tests', () => {
         onSubmit: async () => {},
       })
 
-      let checkDuringValidation = false
-
       form.register('asyncField', {
         validate: async () => {
           await new Promise((r) => setTimeout(r, 20))
@@ -478,7 +476,7 @@ describe('100% Coverage Tests', () => {
       const promise = form.validateField('asyncField')
 
       // Check immediately
-      checkDuringValidation = form.isFieldValidating('asyncField')
+      const checkDuringValidation = form.isFieldValidating('asyncField')
 
       await promise
 

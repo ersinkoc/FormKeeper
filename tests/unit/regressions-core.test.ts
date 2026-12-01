@@ -66,7 +66,8 @@ describe('prototype pollution', () => {
     form.reset(payload)
 
     expect(({} as any).isAdmin).toBeUndefined()
-    expect((form.getValues() as any).isAdmin).toBeUndefined()
+    const values: Record<string, unknown> = form.getValues()
+    expect(values.isAdmin).toBeUndefined()
     expect(Object.getPrototypeOf(form.getValues())).toBe(Object.prototype)
   })
 

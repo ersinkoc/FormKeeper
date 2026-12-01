@@ -60,7 +60,7 @@ function hasAnyError(obj: unknown): boolean {
 export function createValidationEnginePlugin<
   TValues extends FieldValues = FieldValues
 >(): Plugin<TValues> {
-  let errors: FormErrors<TValues> = {} as FormErrors<TValues>
+  let errors: FormErrors<TValues> = {}
   const validating = new Set<string>()
   const abortControllers = new Map<string, AbortController>()
   // Latest validation run per field: older runs never overwrite newer results
@@ -182,6 +182,7 @@ export function createValidationEnginePlugin<
     if (typeof optionValidator === 'function') validators.push(optionValidator)
     validators.push(...formValidators)
 
+    // eslint-disable-next-line @typescript-eslint/await-thenable -- validators may return a value or a Promise of one
     const results = await Promise.all(validators.map((fn) => fn(values)))
     const out: Array<[string, string]> = []
     for (const result of results) {
@@ -228,7 +229,7 @@ export function createValidationEnginePlugin<
       if (kernel) {
         const processed = kernel.pipeHook('afterValidate', errors)
         if (processed !== errors) {
-          errors = (processed ?? {}) as FormErrors<TValues>
+          errors = processed ?? {}
           isValid = !hasAnyError(errors)
           notifyStateChange(kernel)
         }
@@ -268,7 +269,7 @@ export function createValidationEnginePlugin<
 
     clearErrors(): void {
       if (Object.keys(errors).length === 0) return
-      errors = {} as FormErrors<TValues>
+      errors = {}
       notifyStateChange(kernel)
     },
 
@@ -292,6 +293,7 @@ export function createValidationEnginePlugin<
     },
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- async so callers always get a Promise (and throws as rejections)
   async function validateBuiltInRules(
     value: any,
     rules?: ValidationRules
@@ -520,7 +522,7 @@ export function createValidationEnginePlugin<
       latestRuns.clear()
       formValidators.clear()
       formLevelPaths.clear()
-      errors = {} as FormErrors<TValues>
+      errors = {}
       kernel = null
       fieldRegistry = null
       stateManager = null
