@@ -41,7 +41,7 @@ export function LoginForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <EmailField />
         <PasswordField />
         <button type="submit" disabled={form.formState.isSubmitting}>
@@ -110,7 +110,7 @@ export function RegistrationForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <UsernameField />
         <PasswordField />
         <ConfirmPasswordField />
@@ -160,7 +160,7 @@ export function TodoForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <TitleField />
         <ItemsList />
         <button type="submit">Save List</button>
@@ -170,7 +170,7 @@ export function TodoForm() {
 }
 
 function ItemsList() {
-  const { fields, append, remove } = useFieldArray<TodoItem>('items')
+  const { fields, append, remove } = useFieldArray('items')
 
   return (
     <div>
@@ -189,14 +189,14 @@ function ItemsList() {
   },
   asyncValidation: {
     name: 'Async Validation',
-    description: 'Username availability check with debounce',
+    description: 'Username availability check with an async validator',
     component: LiveAsyncValidation,
     code: `import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
 
 const takenUsernames = ['admin', 'user', 'test', 'demo']
 
 function UsernameField() {
-  const { register, error, touched, isValidating } = useField('username', {
+  const { register, error, touched, validating } = useField('username', {
     required: 'Username is required',
     minLength: { value: 3, message: 'Min 3 characters' },
     validate: async (value) => {
@@ -207,14 +207,13 @@ function UsernameField() {
       }
       return true
     },
-    debounce: 500, // Wait 500ms before validating
   })
 
   return (
     <div>
       <input {...register()} placeholder="Username" />
-      {isValidating && <span>Checking...</span>}
-      {!isValidating && touched && !error && <span>Available!</span>}
+      {validating && <span>Checking...</span>}
+      {!validating && touched && !error && <span>Available!</span>}
       {touched && error && <span className="error">{error}</span>}
     </div>
   )
@@ -250,7 +249,7 @@ export function WizardForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         {/* Progress indicator */}
         <div className="progress">Step {step} of 3</div>
 

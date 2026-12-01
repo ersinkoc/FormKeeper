@@ -106,13 +106,13 @@ form.register('preferences.notifications.email')`}
 
 function ProfileForm() {
   const form = useForm<UserProfile>({
-    initialValues: { /* ... */ },
+    initialValues: emptyProfile, // a UserProfile object like the one above
     onSubmit: async (values) => saveProfile(values)
   })
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <PersonalSection />
         <AddressSection />
         <NotificationSettings />
@@ -152,26 +152,26 @@ function AddressSection() {
   )
 }
 
-function NotificationSettings() {
-  const emailNotif = useField('preferences.notifications.email')
-  const smsNotif = useField('preferences.notifications.sms')
-  const pushNotif = useField('preferences.notifications.push')
+// Checkboxes: bind checked to the field value; onChange reads event.target.checked
+function Checkbox({ name, label }: { name: string; label: string }) {
+  const { register, value } = useField(name)
+  const { ref, onChange, onBlur } = register()
 
+  return (
+    <label>
+      <input type="checkbox" ref={ref} checked={!!value} onChange={onChange} onBlur={onBlur} />
+      {label}
+    </label>
+  )
+}
+
+function NotificationSettings() {
   return (
     <section>
       <h2>Notifications</h2>
-      <label>
-        <input {...emailNotif.register()} type="checkbox" />
-        Email notifications
-      </label>
-      <label>
-        <input {...smsNotif.register()} type="checkbox" />
-        SMS notifications
-      </label>
-      <label>
-        <input {...pushNotif.register()} type="checkbox" />
-        Push notifications
-      </label>
+      <Checkbox name="preferences.notifications.email" label="Email notifications" />
+      <Checkbox name="preferences.notifications.sms" label="SMS notifications" />
+      <Checkbox name="preferences.notifications.push" label="Push notifications" />
     </section>
   )
 }`}
@@ -212,14 +212,11 @@ form.setValues({
         </p>
 
         <CodeBlock
-          code={`// Get specific nested error
-const cityError = form.getError('contact.address.city')
-
-// Set nested error
+          code={`// Set nested error
 form.setError('contact.address.city', 'Invalid city name')
 
-// Clear specific nested error
-form.clearError('contact.address.city')
+// Get specific nested error
+const cityError = form.getError('contact.address.city') // 'Invalid city name'
 
 // All errors as nested object
 const errors = form.getErrors()
@@ -229,7 +226,10 @@ const errors = form.getErrors()
 //       city: 'Invalid city name'
 //     }
 //   }
-// }`}
+// }
+
+// Clear specific nested error
+form.clearError('contact.address.city')`}
           language="typescript"
         />
       </section>

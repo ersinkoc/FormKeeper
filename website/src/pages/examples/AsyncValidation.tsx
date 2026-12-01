@@ -6,6 +6,7 @@ import { BrowserWindow } from '@/components/code/BrowserWindow'
 import { LiveAsyncValidation } from '@/components/examples'
 
 const asyncValidationCode = `import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
+import { Loader2, Check, X } from 'lucide-react'
 
 // Simulated API call to check username availability
 async function checkUsername(username: string): Promise<boolean> {
@@ -27,6 +28,8 @@ export function AsyncValidationForm() {
       email: '',
       password: '',
     },
+    // Validate on blur, then on every change once a field is touched
+    mode: 'onTouched',
     onSubmit: async (values) => {
       console.log('Signup:', values)
       alert('Account created!')
@@ -35,7 +38,7 @@ export function AsyncValidationForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-md mx-auto p-6 space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-md mx-auto p-6 space-y-4">
         <h2 className="text-2xl font-bold text-center">Sign Up</h2>
 
         <UsernameField />
@@ -44,7 +47,7 @@ export function AsyncValidationForm() {
 
         <button
           type="submit"
-          disabled={form.formState.isSubmitting || form.formState.isValidating}
+          disabled={form.formState.isSubmitting}
           className="w-full py-2 bg-blue-600 text-white rounded-md disabled:opacity-50"
         >
           Create Account
@@ -55,11 +58,11 @@ export function AsyncValidationForm() {
 }
 
 function UsernameField() {
-  const { register, error, touched, isValidating } = useField('username', {
+  const { register, error, touched, validating } = useField('username', {
     required: 'Username is required',
     minLength: { value: 3, message: 'At least 3 characters' },
     validate: {
-      // Debounced async validation
+      // Async validator: an older, slower check can never overwrite a newer result
       available: async (value) => {
         if (value.length < 3) return true // Skip if too short
         const available = await checkUsername(value)
@@ -78,11 +81,11 @@ function UsernameField() {
           placeholder="Choose a username"
         />
         <div className="absolute right-3 top-1/2 -translate-y-1/2">
-          {isValidating && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
-          {!isValidating && touched && !error && (
+          {validating && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+          {!validating && touched && !error && (
             <Check className="w-4 h-4 text-green-500" />
           )}
-          {!isValidating && error && (
+          {!validating && error && (
             <X className="w-4 h-4 text-red-500" />
           )}
         </div>
@@ -92,7 +95,7 @@ function UsernameField() {
   )
 }
 
-// EmailField and PasswordField similar to previous examples...`
+// EmailField and PasswordField: same pattern as in the Login Form example`
 
 export function AsyncValidationExample() {
   return (
@@ -107,7 +110,7 @@ export function AsyncValidationExample() {
 
         <h1 className="text-4xl font-bold mb-4">Async Validation</h1>
         <p className="text-lg text-muted-foreground">
-          Username availability check with debounced async validation and loading states.
+          Username availability check with an async validator and a loading state.
         </p>
       </div>
 
@@ -142,11 +145,11 @@ export function AsyncValidationExample() {
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>isValidating</strong> - Track async validation state per field</div>
+            <div><strong>validating</strong> - Per-field flag from useField while an async validator runs</div>
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>Debouncing</strong> - Built-in debounce for async validators</div>
+            <div><strong>Latest result wins</strong> - A newer validation aborts the previous one (validators get an AbortSignal); validators are not debounced</div>
           </li>
         </ul>
       </section>

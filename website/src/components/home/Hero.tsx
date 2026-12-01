@@ -2,9 +2,9 @@ import { motion } from 'framer-motion'
 import { ArrowRight, Github, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { SITE_CONFIG } from '@/lib/constants'
 import { Badge } from '@/components/ui/badge'
 import { Logo } from '@/components/shared/Logo'
-import { SITE_CONFIG } from '@/lib/constants'
 
 export function Hero() {
   return (
@@ -54,7 +54,7 @@ export function Hero() {
           >
             <Badge variant="secondary" className="mb-6 gap-1.5 px-3 py-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              v1.0 Released - Zero Dependencies
+              v{SITE_CONFIG.version} - Zero Dependencies
             </Badge>
           </motion.div>
 
@@ -88,7 +88,7 @@ export function Hero() {
             transition={{ delay: 0.4 }}
           >
             Zero-dependency form management with micro-kernel plugin architecture.
-            Type-safe, under 5KB, works with React, Vue, and Svelte.
+            Written in TypeScript, ~7.5KB core (min+gzip), works with React, Vue, and Svelte.
           </motion.p>
 
           {/* CTA Buttons */}

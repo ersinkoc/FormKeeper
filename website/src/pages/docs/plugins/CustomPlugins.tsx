@@ -16,7 +16,7 @@ export default function CustomPlugins() {
   version: string
   type: 'core' | 'optional'
 
-  // Lifecycle
+  // Lifecycle (install receives the form's Kernel; it is typed as any)
   install(kernel: Kernel<TValues>): void | Promise<void>
   uninstall(): void | Promise<void>
 
@@ -45,7 +45,7 @@ export default function CustomPlugins() {
       />
 
       <h2>Basic Plugin Example</h2>
-      <CodeBlock language="typescript">{`import type { Plugin, FieldValues, Kernel } from '@oxog/formkeeper'
+      <CodeBlock language="typescript">{`import { createForm, type Plugin, type FieldValues, type Kernel } from '@oxog/formkeeper'
 
 interface LoggerOptions {
   prefix?: string
@@ -108,7 +108,7 @@ function createLoggerPlugin<TValues extends FieldValues>(
     api: {
       getLogs: () => [...logs],
       clearLogs: () => { logs = [] }
-    } as LoggerAPI
+    } satisfies LoggerAPI
   }
 }
 
@@ -186,7 +186,9 @@ function sendEvent(name: string, data: Record<string, any>) {
 }`}</CodeBlock>
 
       <h2>Conditional Fields Plugin</h2>
-      <CodeBlock language="typescript">{`interface ConditionalRule {
+      <CodeBlock language="typescript">{`import { createForm, type Plugin, type FieldValues, type Kernel } from '@oxog/formkeeper'
+
+interface ConditionalRule {
   field: string
   condition: (values: any) => boolean
 }
@@ -199,48 +201,37 @@ interface ConditionalFieldsAPI {
 
 function createConditionalFieldsPlugin<TValues extends FieldValues>(): Plugin<TValues> {
   const rules: Map<string, (values: any) => boolean> = new Map()
-  let currentValues: TValues
+  let kernel: Kernel<TValues> | null = null
 
   return {
     name: 'conditional-fields',
     version: '1.0.0',
     type: 'optional',
 
-    install(kernel) {
-      currentValues = kernel.getOptions().initialValues
+    install(k: Kernel<TValues>) {
+      kernel = k
     },
 
     uninstall() {
       rules.clear()
-    },
-
-    hooks: {
-      onValueChange(name, value, prevValue) {
-        // Update current values
-        currentValues = { ...currentValues, [name]: value }
-      },
-
-      beforeValidate(values) {
-        currentValues = values
-        return values
-      }
+      kernel = null
     },
 
     api: {
       addRule(rule: ConditionalRule) {
         rules.set(rule.field, rule.condition)
       },
-
       removeRule(field: string) {
         rules.delete(field)
       },
-
       isVisible(field: string): boolean {
         const condition = rules.get(field)
         if (!condition) return true
-        return condition(currentValues)
+        // Read the current values from the core state-manager plugin
+        const values = kernel?.getPlugin<{ getValues(): TValues }>('state-manager')?.getValues()
+        return condition(values)
       }
-    } as ConditionalFieldsAPI
+    } satisfies ConditionalFieldsAPI
   }
 }
 
@@ -291,7 +282,6 @@ import { createForm } from '@oxog/formkeeper'
 describe('Logger Plugin', () => {
   it('should log value changes', () => {
     const consoleSpy = vi.spyOn(console, 'log')
-
     const form = createForm({
       initialValues: { email: '' },
       plugins: [createLoggerPlugin()],
@@ -318,9 +308,9 @@ describe('Logger Plugin', () => {
     form.setValue('email', 'test@example.com')
 
     const logger = form.getPlugin<LoggerAPI>('logger')
-    const logs = logger?.getLogs()
-
-    expect(logs).toContain(expect.stringContaining('email'))
+    expect(logger?.getLogs()).toEqual(
+      expect.arrayContaining([expect.stringContaining('email')])
+    )
   })
 })`}</CodeBlock>
 

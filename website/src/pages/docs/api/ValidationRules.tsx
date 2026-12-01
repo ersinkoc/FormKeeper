@@ -10,49 +10,66 @@ export default function ValidationRules() {
       </p>
 
       <h2>Built-in Rules</h2>
+      <p>
+        Rules run in this order and the first failing rule sets the error:
+        {' '}<code>required</code>, <code>min</code>, <code>max</code>, <code>minLength</code>,
+        {' '}<code>maxLength</code>, <code>pattern</code>, then <code>validate</code>.
+      </p>
 
       <h3>required</h3>
       <p>Validates that the field has a value.</p>
-      <CodeBlock language="typescript">{`// Boolean form
-{ required: true }
+      <CodeBlock language="typescript">{`// Boolean form (default message: 'This field is required')
+form.register('name', { required: true })
 
 // With custom message
-{ required: 'This field is required' }`}</CodeBlock>
+form.register('name', { required: 'Name is required' })
+
+// Empty means: undefined, null, '', NaN or an empty array.
+// false is a value: for a checkbox that must be checked use
+// validate: (v) => v === true || 'You must accept the terms'`}</CodeBlock>
 
       <h3>min / max</h3>
       <p>Validates numeric minimum and maximum values.</p>
-      <CodeBlock language="typescript">{`// Simple form
-{ min: 0, max: 100 }
+      <CodeBlock language="typescript">{`// Simple form (default messages: 'Value must be at least 0' / 'Value must be at most 100')
+form.register('age', { min: 0, max: 100 })
 
 // With custom messages
-{
+form.register('age', {
   min: { value: 0, message: 'Must be positive' },
   max: { value: 100, message: 'Cannot exceed 100' }
-}`}</CodeBlock>
+})
+
+// Only checked when the value is a number (e.g. <input type="number">)`}</CodeBlock>
 
       <h3>minLength / maxLength</h3>
-      <p>Validates string length.</p>
-      <CodeBlock language="typescript">{`// Simple form
-{ minLength: 3, maxLength: 50 }
+      <p>Validates string length (or array length).</p>
+      <CodeBlock language="typescript">{`// Simple form (default message: 'Must be at least 3 characters')
+form.register('bio', { minLength: 3, maxLength: 50 })
 
 // With custom messages
-{
+form.register('bio', {
   minLength: { value: 3, message: 'At least 3 characters' },
   maxLength: { value: 50, message: 'Maximum 50 characters' }
-}`}</CodeBlock>
+})
+
+// Also works for arrays (number of items).
+// Note: an empty value has length 0, so minLength fails for an empty optional field.`}</CodeBlock>
 
       <h3>pattern</h3>
       <p>Validates against a regular expression.</p>
-      <CodeBlock language="typescript">{`// Simple form (uses default message)
-{ pattern: /^[a-zA-Z]+$/ }
+      <CodeBlock language="typescript">{`// Simple form (default message: 'Invalid format')
+form.register('name', { pattern: /^[a-zA-Z]+$/ })
 
 // With custom message
-{
+form.register('name', {
   pattern: {
     value: /^[a-zA-Z]+$/,
     message: 'Only letters allowed'
   }
-}`}</CodeBlock>
+})
+
+// Only checked for string values; '' is tested too, so an optional
+// field needs a pattern that accepts '' (e.g. /^([a-zA-Z]+)?$/)`}</CodeBlock>
 
       <h2>Common Patterns</h2>
 
@@ -145,14 +162,21 @@ form.register('billingAddress', {
 })`}</CodeBlock>
 
       <h2>Form-Level Validation</h2>
-      <CodeBlock language="typescript">{`const form = createForm({
+      <CodeBlock language="typescript">{`interface OrderValues {
+  startDate: string
+  endDate: string
+  items: { name: string; price: number }[]
+}
+
+const form = createForm<OrderValues>({
   initialValues: {
     startDate: '',
     endDate: '',
     items: []
   },
+  // Return nested or flat ({ 'items.0.price': 'msg' }) errors
   validate: (values) => {
-    const errors = {}
+    const errors: Record<string, string> = {}
 
     // Cross-field validation
     if (values.startDate && values.endDate) {
@@ -181,14 +205,11 @@ form.register('billingAddress', {
       <CodeBlock language="typescript">{`const form = createForm({
   initialValues: { email: '' },
 
-  // When to first validate
-  mode: 'onBlur', // 'onSubmit' | 'onBlur' | 'onChange' | 'onTouched' | 'all'
+  // When to validate
+  mode: 'onBlur', // 'onSubmit' (default) | 'onBlur' | 'onChange' | 'onTouched' | 'all'
 
-  // When to re-validate after first error
+  // Mode used after the first submit (default: same as mode)
   reValidateMode: 'onChange',
-
-  // Delay before showing errors (debounce)
-  delayError: 500,
 
   onSubmit: async (values) => { /* ... */ }
 })`}</CodeBlock>

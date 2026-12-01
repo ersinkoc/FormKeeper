@@ -127,7 +127,11 @@ function RatingField() {
       <h3>Color Picker</h3>
       <CodeBlock language="tsx">{`const COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6']
 
-function ColorPicker({ value, onChange, onBlur }) {
+function ColorPicker({ value, onChange, onBlur }: {
+  value: string
+  onChange: (color: string) => void
+  onBlur?: () => void
+}) {
   return (
     <div className="color-picker" onBlur={onBlur} tabIndex={0}>
       {COLORS.map(color => (
@@ -153,8 +157,7 @@ function ColorPicker({ value, onChange, onBlur }) {
 function ColorField() {
   return (
     <Controller
-      name="brandColor"
-      defaultValue="#3b82f6"
+      name="brandColor" // initialValues: { brandColor: '#3b82f6', ... }
       render={({ field }) => (
         <div className="form-group">
           <label>Brand Color</label>
@@ -228,16 +231,15 @@ function TagInput({ value = [], onChange, onBlur, placeholder }: TagInputProps) 
 function TagsField() {
   return (
     <Controller
-      name="tags"
-      defaultValue={[]}
+      name="tags" // initialValues: { tags: [], ... }
       rules={{
-        validate: (tags) => tags.length >= 1 || 'Add at least one tag'
+        validate: (tags) => (tags?.length ?? 0) >= 1 || 'Add at least one tag'
       }}
       render={({ field, fieldState }) => (
         <div className="form-group">
           <label>Tags</label>
           <TagInput
-            value={field.value}
+            value={field.value ?? []}
             onChange={field.onChange}
             onBlur={field.onBlur}
             placeholder="Type and press Enter"
@@ -299,7 +301,8 @@ function SliderField() {
 }`}</CodeBlock>
 
       <h2>Rich Text Editor</h2>
-      <CodeBlock language="tsx">{`import ReactQuill from 'react-quill'
+      <CodeBlock language="tsx">{`import { Controller } from '@oxog/formkeeper/react'
+import ReactQuill from 'react-quill'
 
 function RichTextField() {
   return (
@@ -370,18 +373,24 @@ function RichTextField() {
 }`}</CodeBlock>
 
       <h2>Wrapping UI Library Components</h2>
-      <CodeBlock language="tsx">{`import { TextField, Checkbox, Select, MenuItem } from '@mui/material'
+      <CodeBlock language="tsx">{`import { Controller } from '@oxog/formkeeper/react'
+import type { ValidationRules } from '@oxog/formkeeper'
+import { TextField, MenuItem, type TextFieldProps } from '@mui/material'
 
 // Create reusable wrappers
-function MuiTextField({ name, label, rules, ...props }) {
+type MuiTextFieldProps = { name: string; label: string; rules?: ValidationRules } &
+  Omit<TextFieldProps, 'name' | 'label'>
+
+function MuiTextField({ name, label, rules, ...props }: MuiTextFieldProps) {
   return (
     <Controller
       name={name}
       rules={rules}
-      render={({ field, fieldState }) => (
+      render={({ field: { ref, ...field }, fieldState }) => (
         <TextField
           {...field}
           {...props}
+          inputRef={ref} // focus the <input>, not MUI's wrapper
           label={label}
           error={!!fieldState.error}
           helperText={fieldState.error}
@@ -392,14 +401,22 @@ function MuiTextField({ name, label, rules, ...props }) {
   )
 }
 
-function MuiSelect({ name, label, options, rules }) {
+interface MuiSelectProps {
+  name: string
+  label: string
+  options: { value: string; label: string }[]
+  rules?: ValidationRules
+}
+
+function MuiSelect({ name, label, options, rules }: MuiSelectProps) {
   return (
     <Controller
       name={name}
       rules={rules}
-      render={({ field, fieldState }) => (
+      render={({ field: { ref, ...field }, fieldState }) => (
         <TextField
           {...field}
+          inputRef={ref}
           select
           label={label}
           error={!!fieldState.error}
@@ -418,22 +435,28 @@ function MuiSelect({ name, label, options, rules }) {
 }
 
 // Usage
-<MuiTextField
-  name="email"
-  label="Email"
-  rules={{ required: 'Email is required' }}
-  type="email"
-/>
+function ContactFields() {
+  return (
+    <>
+      <MuiTextField
+        name="email"
+        label="Email"
+        rules={{ required: 'Email is required' }}
+        type="email"
+      />
 
-<MuiSelect
-  name="country"
-  label="Country"
-  options={[
-    { value: 'us', label: 'United States' },
-    { value: 'uk', label: 'United Kingdom' }
-  ]}
-  rules={{ required: 'Select a country' }}
-/>`}</CodeBlock>
+      <MuiSelect
+        name="country"
+        label="Country"
+        options={[
+          { value: 'us', label: 'United States' },
+          { value: 'uk', label: 'United Kingdom' }
+        ]}
+        rules={{ required: 'Select a country' }}
+      />
+    </>
+  )
+}`}</CodeBlock>
     </div>
   )
 }

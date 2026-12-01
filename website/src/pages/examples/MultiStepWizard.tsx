@@ -5,8 +5,9 @@ import { CodeBlock } from '@/components/code/CodeBlock'
 import { BrowserWindow } from '@/components/code/BrowserWindow'
 import { LiveMultiStepWizard } from '@/components/examples'
 
-const wizardCode = `import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
-import { createWizardPlugin } from '@oxog/formkeeper/plugins/wizard'
+const wizardCode = `import { useEffect, useState } from 'react'
+import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
+import { createWizardPlugin, type WizardAPI } from '@oxog/formkeeper/plugins'
 
 interface WizardValues {
   // Step 1: Personal
@@ -29,7 +30,11 @@ export function MultiStepWizard() {
     },
     plugins: [
       createWizardPlugin({
-        steps: ['personal', 'contact', 'account'],
+        steps: [
+          { id: 'personal', title: 'Personal', fields: ['firstName', 'lastName'] },
+          { id: 'contact', title: 'Contact', fields: ['email', 'phone'] },
+          { id: 'account', title: 'Account', fields: ['username', 'password'] },
+        ],
       }),
     ],
     onSubmit: async (values) => {
@@ -38,22 +43,35 @@ export function MultiStepWizard() {
     },
   })
 
-  const wizard = form.getPlugin('wizard')
-  const { currentStep, totalSteps, isFirstStep, isLastStep } = wizard
+  const wizard = form.getPlugin<WizardAPI>('wizard')!
+
+  // Re-render when the step changes
+  const [currentStep, setCurrentStep] = useState(wizard.getCurrentStep())
+  useEffect(() => form.on('step-change', (event) => setCurrentStep(event.to)), [form])
+
+  const totalSteps = wizard.getSteps().length
+
+  const goNext = async () => {
+    // next() validates the current step's fields and only moves when they are valid
+    const moved = await wizard.next()
+    if (!moved) {
+      wizard.getSteps()[currentStep].fields.forEach((name) => form.setTouched(name))
+    }
+  }
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-md mx-auto p-6">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-md mx-auto p-6">
         {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex justify-between text-sm mb-2">
             <span>Step {currentStep + 1} of {totalSteps}</span>
-            <span>{Math.round(((currentStep + 1) / totalSteps) * 100)}%</span>
+            <span>{wizard.getProgress()}%</span>
           </div>
           <div className="h-2 bg-gray-200 rounded">
             <div
               className="h-2 bg-blue-600 rounded transition-all"
-              style={{ width: \`\${((currentStep + 1) / totalSteps) * 100}%\` }}
+              style={{ width: \`\${wizard.getProgress()}%\` }}
             />
           </div>
         </div>
@@ -67,24 +85,21 @@ export function MultiStepWizard() {
         <div className="flex justify-between mt-8">
           <button
             type="button"
-            onClick={() => wizard.goToPrev()}
-            disabled={isFirstStep}
+            onClick={() => wizard.back()}
+            disabled={wizard.isFirstStep()}
             className="px-4 py-2 border rounded disabled:opacity-50"
           >
             Previous
           </button>
 
-          {isLastStep ? (
+          {wizard.isLastStep() ? (
             <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded">
               Submit
             </button>
           ) : (
             <button
               type="button"
-              onClick={async () => {
-                const isValid = await wizard.validateCurrentStep()
-                if (isValid) wizard.goToNext()
-              }}
+              onClick={goNext}
               className="px-4 py-2 bg-blue-600 text-white rounded"
             >
               Next
@@ -106,18 +121,18 @@ function PersonalStep() {
       <div>
         <label className="block text-sm mb-1">First Name</label>
         <input {...firstName.register()} className="w-full px-3 py-2 border rounded" />
-        {firstName.error && <p className="text-sm text-red-500">{firstName.error}</p>}
+        {firstName.touched && firstName.error && <p className="text-sm text-red-500">{firstName.error}</p>}
       </div>
       <div>
         <label className="block text-sm mb-1">Last Name</label>
         <input {...lastName.register()} className="w-full px-3 py-2 border rounded" />
-        {lastName.error && <p className="text-sm text-red-500">{lastName.error}</p>}
+        {lastName.touched && lastName.error && <p className="text-sm text-red-500">{lastName.error}</p>}
       </div>
     </div>
   )
 }
 
-// Similar components for ContactStep and AccountStep...`
+// ContactStep and AccountStep: same pattern as PersonalStep`
 
 export function MultiStepWizardExample() {
   return (
@@ -167,11 +182,11 @@ export function MultiStepWizardExample() {
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>validateCurrentStep()</strong> - Validates only fields for current step</div>
+            <div><strong>next()</strong> - Validates only the current step's fields before moving on</div>
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>Progress tracking</strong> - currentStep, totalSteps, isFirstStep, isLastStep</div>
+            <div><strong>Progress tracking</strong> - getCurrentStep(), getProgress(), isFirstStep(), isLastStep() and the step-change event</div>
           </li>
         </ul>
       </section>

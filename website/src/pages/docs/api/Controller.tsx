@@ -53,7 +53,7 @@ function DateField() {
         props={[
           { name: 'name', type: 'string', required: true, description: 'Field name (supports dot notation)' },
           { name: 'rules', type: 'ValidationRules', description: 'Validation rules' },
-          { name: 'defaultValue', type: 'any', description: 'Default value for the field' },
+          { name: 'defaultValue', type: 'any', description: 'Shown as field.value while the form value is undefined/null. It is not written to the form values, so put real defaults in initialValues' },
           { name: 'render', type: '(props: ControllerRenderProps) => ReactElement', required: true, description: 'Render function for the controlled component' },
         ]}
       />
@@ -64,9 +64,9 @@ function DateField() {
         props={[
           { name: 'name', type: 'string', description: 'Field name' },
           { name: 'value', type: 'any', description: 'Current field value' },
-          { name: 'onChange', type: '(value: any) => void', description: 'Value change handler' },
+          { name: 'onChange', type: '(valueOrEvent: any) => void', description: 'Value change handler: pass the new value, or a DOM/React change event (its target value is read)' },
           { name: 'onBlur', type: '() => void', description: 'Blur handler' },
-          { name: 'ref', type: 'React.Ref<any>', description: 'Ref for focus management' },
+          { name: 'ref', type: '(element: any) => void', description: 'Ref callback for focus management' },
         ]}
       />
 
@@ -77,6 +77,7 @@ function DateField() {
           { name: 'touched', type: 'boolean', description: 'Whether field has been blurred' },
           { name: 'dirty', type: 'boolean', description: 'Whether value differs from initial' },
           { name: 'invalid', type: 'boolean', description: 'Whether field has error' },
+          { name: 'validating', type: 'boolean', description: 'Whether an async validation is running' },
         ]}
       />
 
@@ -86,6 +87,7 @@ function DateField() {
           { name: 'isSubmitting', type: 'boolean', description: 'Form submission in progress' },
           { name: 'isValid', type: 'boolean', description: 'Form has no errors' },
           { name: 'submitCount', type: 'number', description: 'Number of submit attempts' },
+          { name: 'values, errors, touched, dirty, isSubmitSuccessful', type: 'FormState', description: 'The rest of the form state, read when the Controller renders' },
         ]}
       />
 
@@ -104,9 +106,10 @@ function MuiTextField() {
           message: 'Invalid email'
         }
       }}
-      render={({ field, fieldState }) => (
+      render={({ field: { ref, ...field }, fieldState }) => (
         <TextField
           {...field}
+          inputRef={ref}
           label="Email"
           error={!!fieldState.error}
           helperText={fieldState.error}
@@ -120,8 +123,7 @@ function MuiTextField() {
 function MuiSlider() {
   return (
     <Controller
-      name="volume"
-      defaultValue={50}
+      name="volume" // initialValues: { volume: 50, ... }
       render={({ field }) => (
         <Slider
           value={field.value}
@@ -195,7 +197,11 @@ function ReactSelectField() {
       <h2>Custom Rating Component</h2>
       <CodeBlock language="tsx">{`import { Controller } from '@oxog/formkeeper/react'
 
-function StarRating({ value, onChange, onBlur }) {
+function StarRating({ value, onChange, onBlur }: {
+  value: number
+  onChange: (value: number) => void
+  onBlur: () => void
+}) {
   return (
     <div className="star-rating" onBlur={onBlur}>
       {[1, 2, 3, 4, 5].map((star) => (

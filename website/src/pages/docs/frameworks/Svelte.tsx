@@ -8,8 +8,8 @@ export function SvelteFramework() {
     <div className="max-w-4xl">
       <h1 className="text-4xl font-bold mb-4">Svelte</h1>
       <p className="text-lg text-muted-foreground mb-8">
-        FormKeeper provides Svelte stores and actions that integrate naturally
-        with Svelte's reactivity model.
+        FormKeeper provides Svelte stores (<code>createFormStore</code>, <code>fieldStore</code>,
+        {' '}<code>formState</code>) that work with Svelte's <code>$store</code> syntax.
       </p>
 
       {/* Installation */}
@@ -26,20 +26,21 @@ export function SvelteFramework() {
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Available APIs</h2>
 
-        <h3 className="text-xl font-semibold mb-3 mt-6">createForm</h3>
+        <h3 className="text-xl font-semibold mb-3 mt-6">createFormStore</h3>
         <p className="text-muted-foreground mb-4">
           Create a form store:
         </p>
         <CodeBlock
           code={`<script lang="ts">
-  import { createForm } from '@oxog/formkeeper/svelte'
+  import { createFormStore } from '@oxog/formkeeper/svelte'
 
   interface LoginForm {
     email: string
     password: string
   }
 
-  const form = createForm<LoginForm>({
+  // A readable store of the form state, plus the form methods
+  const form = createFormStore<LoginForm>({
     initialValues: {
       email: '',
       password: '',
@@ -49,70 +50,76 @@ export function SvelteFramework() {
     },
   })
 
-  // Destructure stores
-  const { values, errors, isSubmitting, isValid } = form.formState
+  // $form: { values, errors, touched, dirty, isValid, isSubmitting, isSubmitSuccessful, submitCount }
+  // form.form is the underlying form instance (for fieldStore, formState, plugins)
 </script>
 
 <form on:submit|preventDefault={form.handleSubmit}>
   <!-- fields -->
+  <button type="submit" disabled={$form.isSubmitting}>Log in</button>
 </form>`}
           language="svelte"
         />
 
-        <h3 className="text-xl font-semibold mb-3 mt-8">createField</h3>
+        <h3 className="text-xl font-semibold mb-3 mt-8">fieldStore</h3>
         <p className="text-muted-foreground mb-4">
           Register and manage a single field:
         </p>
         <CodeBlock
           code={`<script lang="ts">
-  import { getFormContext } from '@oxog/formkeeper/svelte'
+  import { createFormStore, fieldStore } from '@oxog/formkeeper/svelte'
 
-  const form = getFormContext()
+  const form = createFormStore({
+    initialValues: { email: '' },
+    onSubmit: (values) => console.log(values),
+  })
 
-  const field = form.createField('email', {
+  // Registers the field; $email = { value, error, touched, dirty, validating }
+  const email = fieldStore(form.form, 'email', {
     required: 'Email is required',
     pattern: {
       value: /^\\S+@\\S+$/,
       message: 'Invalid email',
     },
   })
-
-  // Reactive stores
-  $: value = $field.value
-  $: error = $field.error
-  $: touched = $field.touched
+  const { onChange, onBlur } = email.register()
 </script>
 
 <div>
-  <input use:field.register type="email" />
-  {#if $field.touched && $field.error}
-    <span class="error">{$field.error}</span>
+  <input value={$email.value} on:input={onChange} on:blur={onBlur} type="email" />
+  {#if $email.touched && $email.error}
+    <span class="error">{$email.error}</span>
   {/if}
 </div>`}
           language="svelte"
         />
 
-        <h3 className="text-xl font-semibold mb-3 mt-8">createFieldArray</h3>
+        <h3 className="text-xl font-semibold mb-3 mt-8">Field arrays</h3>
         <p className="text-muted-foreground mb-4">
           Manage dynamic array fields:
         </p>
         <CodeBlock
           code={`<script lang="ts">
-  import { getFormContext } from '@oxog/formkeeper/svelte'
+  import { createFormStore } from '@oxog/formkeeper/svelte'
 
-  const form = getFormContext()
+  const form = createFormStore({
+    initialValues: { items: [{ name: '' }] },
+    onSubmit: (values) => console.log(values),
+  })
 
-  const { fields, append, remove, swap, move } = form.createFieldArray('items')
+  const items = form.useFieldArray('items')
+  // items.fields always holds the current list: re-read it when the form changes
+  $: fields = $form && items.fields
 </script>
 
 <div>
-  {#each $fields as field, index (field.id)}
+  {#each fields as field, index (field.id)}
     <div>
-      <ItemField {index} />
-      <button on:click={() => remove(index)}>Remove</button>
+      <ItemField form={form.form} {index} />
+      <button type="button" on:click={() => items.remove(index)}>Remove</button>
     </div>
   {/each}
-  <button on:click={() => append({ name: '' })}>Add Item</button>
+  <button type="button" on:click={() => items.append({ name: '' })}>Add Item</button>
 </div>`}
           language="svelte"
         />
@@ -124,10 +131,9 @@ export function SvelteFramework() {
         <CodeBlock
           code={`<!-- ContactForm.svelte -->
 <script lang="ts">
-  import { createForm, setFormContext } from '@oxog/formkeeper/svelte'
+  import { setContext } from 'svelte'
+  import { createFormStore } from '@oxog/formkeeper/svelte'
   import NameField from './NameField.svelte'
-  import EmailField from './EmailField.svelte'
-  import MessageField from './MessageField.svelte'
   import SubmitButton from './SubmitButton.svelte'
 
   interface ContactForm {
@@ -136,7 +142,7 @@ export function SvelteFramework() {
     message: string
   }
 
-  const form = createForm<ContactForm>({
+  const form = createFormStore<ContactForm>({
     initialValues: {
       name: '',
       email: '',
@@ -148,30 +154,32 @@ export function SvelteFramework() {
     },
   })
 
-  setFormContext(form)
+  // Share the form instance with child components via Svelte's context
+  setContext('form', form.form)
 </script>
 
 <form on:submit|preventDefault={form.handleSubmit} class="space-y-4">
   <NameField />
-  <EmailField />
-  <MessageField />
+  <!-- EmailField, MessageField: same pattern as NameField -->
   <SubmitButton />
 </form>
 
 <!-- NameField.svelte -->
 <script lang="ts">
-  import { getFormContext } from '@oxog/formkeeper/svelte'
+  import { getContext } from 'svelte'
+  import { fieldStore } from '@oxog/formkeeper/svelte'
+  import type { Form } from '@oxog/formkeeper'
 
-  const form = getFormContext()
-  const field = form.createField('name', {
+  const field = fieldStore(getContext<Form>('form'), 'name', {
     required: 'Name is required',
     minLength: { value: 2, message: 'Min 2 characters' },
   })
+  const { onChange, onBlur } = field.register()
 </script>
 
 <div>
   <label>Name</label>
-  <input use:field.register />
+  <input value={$field.value} on:input={onChange} on:blur={onBlur} />
   {#if $field.touched && $field.error}
     <span class="error">{$field.error}</span>
   {/if}
@@ -179,37 +187,48 @@ export function SvelteFramework() {
 
 <!-- SubmitButton.svelte -->
 <script lang="ts">
-  import { getFormContext } from '@oxog/formkeeper/svelte'
+  import { getContext } from 'svelte'
+  import { formState } from '@oxog/formkeeper/svelte'
+  import type { Form } from '@oxog/formkeeper'
 
-  const { formState } = getFormContext()
+  const state = formState(getContext<Form>('form'))
 </script>
 
-<button type="submit" disabled={$formState.isSubmitting}>
-  {$formState.isSubmitting ? 'Sending...' : 'Send Message'}
+<button type="submit" disabled={$state.isSubmitting}>
+  {$state.isSubmitting ? 'Sending...' : 'Send Message'}
 </button>`}
           language="svelte"
           filename="ContactForm.svelte"
         />
       </section>
 
-      {/* Svelte Actions */}
+      {/* Binding Inputs */}
       <section className="mb-12">
-        <h2 className="text-2xl font-semibold mb-4">Svelte Actions</h2>
+        <h2 className="text-2xl font-semibold mb-4">Binding Inputs</h2>
         <p className="text-muted-foreground mb-4">
-          FormKeeper uses Svelte actions for clean input binding:
+          Field stores are readable stores, so bind values one way and send changes
+          through the field's handlers (<code>bind:value</code> needs a writable store):
         </p>
 
         <CodeBlock
-          code={`<!-- The use:field.register action handles all input bindings -->
-<input use:field.register />
+          code={`<!-- field.register() returns { name, value, ref, onChange, onBlur, onFocus } -->
+<script lang="ts">
+  const name = fieldStore(form.form, 'name', { required: true })
+  const { onChange, onBlur } = name.register()
+</script>
 
-<!-- Equivalent to manually binding: -->
+<!-- onChange reads event.target (value, checked, valueAsNumber or files) -->
+<input value={$name.value} on:input={onChange} on:blur={onBlur} />
+
+<!-- Or set the value yourself -->
 <input
-  value={$field.value}
-  on:input={field.handleChange}
-  on:blur={field.handleBlur}
-  on:focus={field.handleFocus}
-/>`}
+  value={$name.value}
+  on:input={(e) => name.setValue(e.currentTarget.value)}
+  on:blur={() => name.setTouched()}
+/>
+
+<!-- Checkboxes: bind checked, onChange reads event.target.checked -->
+<input type="checkbox" checked={$agree.value} on:change={agree.register().onChange} />`}
           language="svelte"
         />
       </section>

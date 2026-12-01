@@ -6,6 +6,7 @@ import { BrowserWindow } from '@/components/code/BrowserWindow'
 import { LiveDynamicFields } from '@/components/examples'
 
 const dynamicFieldsCode = `import { useForm, useField, useFieldArray, FormProvider } from '@oxog/formkeeper/react'
+import { Plus, Trash2 } from 'lucide-react'
 
 interface FormValues {
   teamName: string
@@ -26,7 +27,7 @@ export function DynamicFieldsForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-lg mx-auto p-6 space-y-6">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-lg mx-auto p-6 space-y-6">
         <h2 className="text-2xl font-bold">Create Team</h2>
 
         <TeamNameField />

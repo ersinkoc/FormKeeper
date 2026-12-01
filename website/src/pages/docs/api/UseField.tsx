@@ -40,6 +40,17 @@ export default function UseField() {
       </section>
 
       <section className="mb-12">
+        <h2 className="text-2xl font-semibold mb-4">Options</h2>
+        <p className="text-muted-foreground mb-4">
+          <code className="text-primary">useField(name, options?)</code> takes the
+          {' '}<a href="/docs/api/validation-rules" className="text-primary hover:underline">validation rules</a>{' '}
+          (<code>required</code>, <code>min</code>, <code>max</code>, <code>minLength</code>,
+          {' '}<code>maxLength</code>, <code>pattern</code>, <code>validate</code>, <code>deps</code>).
+          The initial value comes from the form's <code>initialValues</code>.
+        </p>
+      </section>
+
+      <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Return Value</h2>
         <div className="overflow-x-auto mb-6">
           <table className="min-w-full border border-border rounded-lg">
@@ -53,8 +64,8 @@ export default function UseField() {
             <tbody>
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>register</code></td>
-                <td className="px-4 py-2 text-muted-foreground">() =&gt; FieldProps</td>
-                <td className="px-4 py-2 text-muted-foreground">Returns props to spread on input</td>
+                <td className="px-4 py-2 text-muted-foreground">() =&gt; FieldRegistration</td>
+                <td className="px-4 py-2 text-muted-foreground">Returns name, value, ref, onChange, onBlur, onFocus to spread on an input</td>
               </tr>
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>value</code></td>
@@ -85,6 +96,26 @@ export default function UseField() {
                 <td className="px-4 py-2"><code>setValue</code></td>
                 <td className="px-4 py-2 text-muted-foreground">(value) =&gt; void</td>
                 <td className="px-4 py-2 text-muted-foreground">Update field value</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-4 py-2"><code>invalid</code></td>
+                <td className="px-4 py-2 text-muted-foreground">boolean</td>
+                <td className="px-4 py-2 text-muted-foreground">True when the field has an error</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-4 py-2"><code>setError</code></td>
+                <td className="px-4 py-2 text-muted-foreground">(error: string) =&gt; void</td>
+                <td className="px-4 py-2 text-muted-foreground">Set the field error</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-4 py-2"><code>clearError</code></td>
+                <td className="px-4 py-2 text-muted-foreground">() =&gt; void</td>
+                <td className="px-4 py-2 text-muted-foreground">Clear the field error</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-4 py-2"><code>setTouched</code></td>
+                <td className="px-4 py-2 text-muted-foreground">(touched?: boolean) =&gt; void</td>
+                <td className="px-4 py-2 text-muted-foreground">Mark the field as touched</td>
               </tr>
             </tbody>
           </table>
@@ -118,21 +149,23 @@ const username = useField('username', {
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Async Validation</h2>
         <CodeBlock
-          code={`const email = useField('email', {
-  validate: async (value) => {
-    const available = await checkEmailAvailability(value)
-    return available || 'Email already taken'
-  }
-})
+          code={`function EmailField() {
+  const email = useField('email', {
+    validate: async (value) => {
+      const available = await checkEmailAvailability(value)
+      return available || 'Email already taken'
+    }
+  })
 
-// Show loading state
-return (
-  <div>
-    <input {...email.register()} />
-    {email.validating && <span>Checking...</span>}
-    {email.error && <span className="error">{email.error}</span>}
-  </div>
-)`}
+  // Show loading state
+  return (
+    <div>
+      <input {...email.register()} />
+      {email.validating && <span>Checking...</span>}
+      {email.error && <span className="error">{email.error}</span>}
+    </div>
+  )
+}`}
           language="tsx"
         />
       </section>
@@ -140,14 +173,12 @@ return (
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Dependent Validation</h2>
         <CodeBlock
-          code={`import { useWatch } from '@oxog/formkeeper/react'
-
-function ConfirmPasswordField() {
-  const password = useWatch('password')
-
+          code={`function ConfirmPasswordField() {
   const confirmPassword = useField('confirmPassword', {
-    validate: (value) => {
-      return value === password || 'Passwords must match'
+    // Read other fields from the second argument: a value captured from
+    // render (e.g. via useWatch) can be stale when the deps trigger runs
+    validate: (value, formValues) => {
+      return value === formValues.password || 'Passwords must match'
     },
     deps: ['password'] // Re-validate when password changes
   })
@@ -174,7 +205,7 @@ function Form() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <EmailField />
         <button type="submit">Submit</button>
       </form>

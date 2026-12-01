@@ -16,8 +16,9 @@ export default function MultiStepForms() {
       </p>
 
       <h2>Basic Setup</h2>
-      <CodeBlock language="tsx">{`import { useForm, FormProvider } from '@oxog/formkeeper/react'
-import { createWizardPlugin } from '@oxog/formkeeper/plugins'
+      <CodeBlock language="tsx">{`import { useEffect, useState } from 'react'
+import { useForm, FormProvider } from '@oxog/formkeeper/react'
+import { createWizardPlugin, type WizardAPI } from '@oxog/formkeeper/plugins'
 
 function CheckoutWizard() {
   const form = useForm({
@@ -35,11 +36,11 @@ function CheckoutWizard() {
     plugins: [
       createWizardPlugin({
         steps: [
-          { id: 'personal', fields: ['name', 'email'] },
-          { id: 'shipping', fields: ['address', 'city'] },
-          { id: 'payment', fields: ['cardNumber', 'expiry'] }
+          { id: 'personal', title: 'Personal Info', fields: ['name', 'email'] },
+          { id: 'shipping', title: 'Shipping', fields: ['address', 'city'] },
+          { id: 'payment', title: 'Payment', fields: ['cardNumber', 'expiry'] }
         ],
-        validateOnStepChange: true
+        validateOnNext: true // default
       })
     ],
     onSubmit: async (values) => {
@@ -47,42 +48,48 @@ function CheckoutWizard() {
     }
   })
 
-  const wizard = form.getPlugin('wizard')
+  const wizard = form.getPlugin<WizardAPI>('wizard')!
+
+  // The wizard emits 'step-change' (not a form state change): keep the
+  // current step in React state so the component re-renders
+  const [step, setStep] = useState(wizard.getCurrentStep())
+  useEffect(() => form.on('step-change', (event) => setStep(event.to)), [form])
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
-        <WizardSteps wizard={wizard} />
-        <WizardContent wizard={wizard} />
-        <WizardNavigation wizard={wizard} form={form} />
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+        <WizardSteps wizard={wizard} step={step} />
+        <WizardContent wizard={wizard} step={step} />
+        <WizardNavigation wizard={wizard} step={step} />
       </form>
     </FormProvider>
   )
 }`}</CodeBlock>
 
       <h2>Step Progress Indicator</h2>
-      <CodeBlock language="tsx">{`function WizardSteps({ wizard }) {
-  const steps = [
-    { id: 'personal', label: 'Personal Info' },
-    { id: 'shipping', label: 'Shipping' },
-    { id: 'payment', label: 'Payment' }
-  ]
+      <CodeBlock language="tsx">{`import type { WizardAPI } from '@oxog/formkeeper/plugins'
 
+interface WizardProps {
+  wizard: WizardAPI
+  step: number // current step index, re-rendered on 'step-change'
+}
+
+function WizardSteps({ wizard, step }: WizardProps) {
   return (
     <div className="wizard-steps">
-      {steps.map((step, index) => (
+      {wizard.getSteps().map((s, index) => (
         <button
-          key={step.id}
+          key={s.id}
           type="button"
           className={\`step \${
-            wizard.currentIndex === index ? 'active' :
-            wizard.currentIndex > index ? 'completed' : ''
+            step === index ? 'active' :
+            wizard.isStepCompleted(index) ? 'completed' : ''
           }\`}
-          onClick={() => wizard.goTo(step.id)}
-          disabled={!wizard.canGoTo(step.id)}
+          // goToStep validates the current step when moving forward
+          onClick={() => wizard.goToStep(index)}
         >
           <span className="step-number">{index + 1}</span>
-          <span className="step-label">{step.label}</span>
+          <span className="step-label">{s.title}</span>
         </button>
       ))}
 
@@ -98,12 +105,16 @@ function CheckoutWizard() {
 }`}</CodeBlock>
 
       <h2>Step Content</h2>
-      <CodeBlock language="tsx">{`function WizardContent({ wizard }) {
+      <CodeBlock language="tsx">{`import { useField } from '@oxog/formkeeper/react'
+
+function WizardContent({ wizard, step }: WizardProps) {
+  const { id } = wizard.getSteps()[step]
+
   return (
     <div className="wizard-content">
-      {wizard.currentStep.id === 'personal' && <PersonalStep />}
-      {wizard.currentStep.id === 'shipping' && <ShippingStep />}
-      {wizard.currentStep.id === 'payment' && <PaymentStep />}
+      {id === 'personal' && <PersonalStep />}
+      {id === 'shipping' && <ShippingStep />}
+      {id === 'payment' && <PaymentStep />}
     </div>
   )
 }
@@ -133,12 +144,17 @@ function PersonalStep() {
 }`}</CodeBlock>
 
       <h2>Navigation Controls</h2>
-      <CodeBlock language="tsx">{`function WizardNavigation({ wizard, form }) {
+      <CodeBlock language="tsx">{`import { useFormContext, useFormState } from '@oxog/formkeeper/react'
+
+function WizardNavigation({ wizard, step }: WizardProps) {
+  const form = useFormContext()
+  const { isSubmitting } = useFormState({ select: ['isSubmitting'] })
+
   const handleNext = async () => {
     const canProceed = await wizard.next()
     if (!canProceed) {
-      // Validation failed, errors are displayed
-      console.log('Please fix errors before proceeding')
+      // Validation failed: mark the step's fields touched so errors show
+      wizard.getSteps()[step].fields.forEach((name) => form.setTouched(name))
     }
   }
 
@@ -146,20 +162,20 @@ function PersonalStep() {
     <div className="wizard-navigation">
       <button
         type="button"
-        onClick={() => wizard.prev()}
-        disabled={wizard.isFirstStep}
+        onClick={() => wizard.back()}
+        disabled={!wizard.canGoBack()}
         className="btn-secondary"
       >
         Previous
       </button>
 
-      {wizard.isLastStep ? (
+      {wizard.isLastStep() ? (
         <button
           type="submit"
-          disabled={form.formState.isSubmitting}
+          disabled={isSubmitting}
           className="btn-primary"
         >
-          {form.formState.isSubmitting ? 'Submitting...' : 'Complete Order'}
+          {isSubmitting ? 'Submitting...' : 'Complete Order'}
         </button>
       ) : (
         <button
@@ -179,84 +195,98 @@ function PersonalStep() {
   steps: [
     {
       id: 'personal',
+      title: 'Personal Info',
       fields: ['name', 'email'],
-      // Custom validation for this step
+      // Extra check, run by next()/goToStep() before the field validation
       validate: async () => {
-        // Additional async checks
         const emailAvailable = await checkEmailAvailability()
         return emailAvailable
       }
     },
     {
       id: 'shipping',
-      fields: ['address', 'city'],
-      // Control when user can enter/leave step
-      canEnter: () => {
-        // Only allow if personal info is complete
-        return true
-      },
-      canLeave: () => {
-        // Confirm before leaving
-        return confirm('Are you sure you want to leave shipping?')
-      }
+      title: 'Shipping',
+      fields: ['address', 'city']
     }
   ]
 })`}</CodeBlock>
 
-      <h2>Linear vs Non-Linear Navigation</h2>
-      <CodeBlock language="typescript">{`// Linear: Must complete steps in order
+      <h2>Navigation Options</h2>
+      <CodeBlock language="typescript">{`// Default: next()/goToStep() validate the current step before moving forward,
+// back()/goToStep() can always go back
 createWizardPlugin({
-  steps: [...],
-  linear: true, // Cannot skip ahead
-  validateOnStepChange: true
+  steps,
+  validateOnNext: true,
+  allowBack: true
 })
 
-// Non-linear: Can jump to any completed step
+// Free navigation: move forward without validating
+// (submit() still validates all registered fields)
 createWizardPlugin({
-  steps: [...],
-  linear: false,
-  allowSkip: true // Can skip validation and jump
+  steps,
+  validateOnNext: false
+})
+
+// One-way wizard: no going back
+createWizardPlugin({
+  steps,
+  allowBack: false
+})
+
+// Start on another step (e.g. one you saved yourself)
+createWizardPlugin({
+  steps,
+  initialStep: Number(sessionStorage.getItem('checkout-step') ?? 0)
 })`}</CodeBlock>
 
       <h2>Persisting Wizard State</h2>
-      <CodeBlock language="tsx">{`import { createWizardPlugin, createPersistPlugin } from '@oxog/formkeeper/plugins'
+      <CodeBlock language="tsx">{`import { useEffect } from 'react'
+import { useForm } from '@oxog/formkeeper/react'
+import { createWizardPlugin, createPersistPlugin } from '@oxog/formkeeper/plugins'
 
 const form = useForm({
   initialValues: { /* ... */ },
   plugins: [
-    createWizardPlugin({ steps: [...] }),
+    createWizardPlugin({
+      steps,
+      initialStep: Number(sessionStorage.getItem('checkout-step') ?? 0)
+    }),
+    // Restores the saved values when the form is created
     createPersistPlugin({
       key: 'checkout-wizard',
-      storage: sessionStorage,
-      include: ['values'] // Persist values across page refreshes
+      storage: 'session',
+      exclude: ['cardNumber', 'expiry'] // never store payment data
     })
   ],
   onSubmit: async (values) => { /* ... */ }
 })
 
-// On mount, check for saved progress
-useEffect(() => {
-  const persist = form.getPlugin('persist')
-  if (persist?.restore()) {
-    console.log('Restored saved progress')
-  }
-}, [])`}</CodeBlock>
+// The persist plugin stores values only: save the step index yourself
+useEffect(
+  () =>
+    form.on('step-change', (event) => {
+      sessionStorage.setItem('checkout-step', String(event.to))
+    }),
+  [form]
+)`}</CodeBlock>
 
       <h2>Step Completion Status</h2>
-      <CodeBlock language="tsx">{`function StepStatus({ wizard }) {
+      <CodeBlock language="tsx">{`function StepStatus({ wizard }: { wizard: WizardAPI }) {
+  const steps = wizard.getSteps()
+  const completed = steps.filter((_, index) => wizard.isStepCompleted(index))
+
   return (
     <div className="step-status">
-      {wizard.steps.map(step => (
+      {steps.map((step, index) => (
         <div key={step.id} className="step-item">
-          <span className={wizard.isStepComplete(step.id) ? 'complete' : ''}>
-            {step.id}
+          <span className={wizard.isStepCompleted(index) ? 'complete' : ''}>
+            {step.title}
           </span>
-          {wizard.isStepComplete(step.id) && <span>✓</span>}
+          {wizard.isStepCompleted(index) && <span>✓</span>}
         </div>
       ))}
-
       <div className="completed-count">
-        Completed: {wizard.getCompletedSteps().length} / {wizard.steps.length}
+        Completed: {completed.length} / {steps.length}
       </div>
     </div>
   )
@@ -264,8 +294,8 @@ useEffect(() => {
 
       <h2>Complete Example</h2>
       <p>
-        See the full multi-step checkout example in the{' '}
-        <a href="/examples">Examples</a> section.
+        See the complete checkout wizard on the{' '}
+        <a href="/docs/plugins/wizard">Wizard Plugin</a> page.
       </p>
     </div>
   )

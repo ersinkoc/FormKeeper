@@ -16,8 +16,8 @@ export function Comparison() {
             How Does It Compare?
           </h2>
           <p className="text-muted-foreground max-w-2xl mx-auto">
-            FormKeeper offers the smallest bundle size with the most features.
-            See how it stacks up against other popular form libraries.
+            A feature checklist against two popular React form libraries
+            (built-in features only, no third-party add-ons).
           </p>
         </motion.div>
 

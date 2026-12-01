@@ -92,29 +92,41 @@ const form = useForm({
                 <td className="py-3 px-4 font-mono text-primary">validateOnNext</td>
                 <td className="py-3 px-4 font-mono">boolean</td>
                 <td className="py-3 px-4">true</td>
-                <td className="py-3 px-4 text-muted-foreground">Validate before advancing</td>
+                <td className="py-3 px-4 text-muted-foreground">Validate the current step's fields (and its <code>validate()</code>) before advancing</td>
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">allowBack</td>
                 <td className="py-3 px-4 font-mono">boolean</td>
                 <td className="py-3 px-4">true</td>
-                <td className="py-3 px-4 text-muted-foreground">Allow going back</td>
+                <td className="py-3 px-4 text-muted-foreground">Allow going back (back() and goToStep())</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
+      <section className="mb-12">
+        <h2 className="text-2xl font-semibold mb-4">Step Options</h2>
+        <p className="text-muted-foreground mb-4">
+          Each step is <code>{'{ id, title, fields, validate?, optional? }'}</code>: <code>fields</code> are
+          the field names validated by <code>next()</code>, and <code>validate</code> is an extra
+          {' '}<code>() =&gt; boolean | Promise&lt;boolean&gt;</code> check for the step. The
+          {' '}<code>optional</code> flag is accepted but currently has no effect.
+        </p>
+      </section>
+
       {/* API */}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Wizard API</h2>
         <CodeBlock
-          code={`const wizard = form.getPlugin('wizard')
+          code={`import type { WizardAPI } from '@oxog/formkeeper/plugins'
+
+const wizard = form.getPlugin<WizardAPI>('wizard')!
 
 // Navigation
-await wizard.next()        // Go to next step (validates first)
+await wizard.next()        // Go to next step; validates the current step's fields first
 wizard.back()              // Go to previous step
-await wizard.goToStep(2)   // Jump to specific step
+await wizard.goToStep(2)   // Jump to a step (validates when moving forward)
 
 // State
 wizard.getCurrentStep()           // Current step index (0-based)
@@ -122,13 +134,16 @@ wizard.getCurrentStepConfig()     // Current step configuration
 wizard.getSteps()                 // All step configurations
 wizard.isFirstStep()              // true if on first step
 wizard.isLastStep()               // true if on last step
-wizard.canGoNext()                // true if can advance
-wizard.canGoBack()                // true if can go back
-wizard.getProgress()              // Progress 0-100
-wizard.isStepCompleted(index)     // Check if step was completed
+wizard.canGoNext()                // true if not on the last step
+wizard.canGoBack()                // true if not on the first step and allowBack !== false
+wizard.getProgress()              // Progress 0-100 (step 1 of 3 = 33)
+wizard.isStepCompleted(0)         // true once next() left that step
 
 // Reset
-wizard.reset()                    // Go back to first step`}
+wizard.reset()                    // Go back to the initial step
+
+// Step changes emit a 'step-change' event ({ from, to })
+form.on('step-change', (event) => console.log(event.from, '->', event.to))`}
           language="typescript"
         />
       </section>
@@ -137,8 +152,9 @@ wizard.reset()                    // Go back to first step`}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Complete Example</h2>
         <CodeBlock
-          code={`import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
-import { WizardPlugin } from '@oxog/formkeeper/plugins'
+          code={`import { useEffect, useState, type InputHTMLAttributes } from 'react'
+import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
+import { WizardPlugin, type WizardAPI } from '@oxog/formkeeper/plugins'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface CheckoutForm {
@@ -174,9 +190,19 @@ export function CheckoutWizard() {
     },
   })
 
-  const wizard = form.getPlugin('wizard')
-  const currentStep = wizard.getCurrentStep()
+  const wizard = form.getPlugin<WizardAPI>('wizard')!
+
+  // Step changes are not form state changes: re-render on 'step-change'
+  const [currentStep, setCurrentStep] = useState(wizard.getCurrentStep())
+  useEffect(() => form.on('step-change', (event) => setCurrentStep(event.to)), [form])
+
   const steps = wizard.getSteps()
+
+  const goNext = async () => {
+    const moved = await wizard.next()
+    // Show the errors of the step that failed validation
+    if (!moved) steps[currentStep].fields.forEach((name) => form.setTouched(name))
+  }
 
   return (
     <FormProvider form={form}>
@@ -211,7 +237,7 @@ export function CheckoutWizard() {
         </div>
 
         {/* Step Content */}
-        <form onSubmit={form.handleSubmit}>
+        <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
           {currentStep === 0 && <PersonalInfoStep />}
           {currentStep === 1 && <AddressStep />}
           {currentStep === 2 && <PaymentStep />}
@@ -239,7 +265,7 @@ export function CheckoutWizard() {
             ) : (
               <button
                 type="button"
-                onClick={() => wizard.next()}
+                onClick={goNext}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded"
               >
                 Next
@@ -288,15 +314,17 @@ function PaymentStep() {
   )
 }
 
-function TextField({ name, label, ...props }) {
+type TextFieldProps = { name: string; label: string } & InputHTMLAttributes<HTMLInputElement>
+
+function TextField({ name, label, required, ...props }: TextFieldProps) {
   const { register, error, touched } = useField(name, {
-    required: props.required ? \`\${label} is required\` : undefined,
+    required: required ? \`\${label} is required\` : undefined,
   })
 
   return (
     <div>
       <label className="block text-sm font-medium mb-1">{label}</label>
-      <input {...register()} {...props} className="w-full px-3 py-2 border rounded" />
+      <input {...props} {...register()} className="w-full px-3 py-2 border rounded" />
       {touched && error && <span className="text-red-500 text-sm">{error}</span>}
     </div>
   )

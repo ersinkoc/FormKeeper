@@ -5,7 +5,7 @@ export default function Types() {
     <div className="max-w-4xl">
       <h1 className="text-4xl font-bold mb-4">TypeScript Types</h1>
       <p className="text-lg text-muted-foreground mb-8">
-        Complete reference of TypeScript types exported by FormKeeper for full type safety.
+        Reference of the TypeScript types exported by FormKeeper.
       </p>
 
       <section className="mb-12">
@@ -18,12 +18,21 @@ export default function Types() {
         <CodeBlock
           code={`interface FormOptions<TValues extends FieldValues> {
   initialValues: TValues
-  onSubmit: (values: TValues) => Promise<void> | void
+  onSubmit: (values: TValues) => void | Promise<void>
   onError?: (errors: FormErrors<TValues>) => void
-  mode?: 'onSubmit' | 'onChange' | 'onBlur'
+  validate?: (values: TValues) =>
+    | FormErrors<TValues> | Record<string, string> | undefined | void
+    | Promise<FormErrors<TValues> | Record<string, string> | undefined | void>
+  mode?: ValidationMode
+  reValidateMode?: ValidationMode
   shouldFocusError?: boolean
   shouldUnregister?: boolean
-}`}
+  /** @deprecated Not implemented: has no effect */
+  delayError?: number
+  plugins?: Plugin<TValues>[]
+}
+
+type ValidationMode = 'onSubmit' | 'onBlur' | 'onChange' | 'onTouched' | 'all'`}
           language="typescript"
         />
 
@@ -38,12 +47,16 @@ export default function Types() {
 
         <h3 className="text-xl font-semibold mb-3 mt-8">FieldPath</h3>
         <p className="text-muted-foreground mb-4">
-          Type-safe field paths including nested paths:
+          Field paths are strings in dot notation:
         </p>
         <CodeBlock
-          code={`// For { user: { name: string } }
-type Paths = FieldPath<{ user: { name: string } }>
-// Results in: 'user' | 'user.name'`}
+          code={`// Field paths are plain strings in dot notation:
+// 'email', 'user.profile.name', 'items.0.name' (or 'items[0].name')
+type FieldPath<TValues extends FieldValues = FieldValues> = string
+
+// Paths are not checked against your value type, and getValues(name)
+// returns any: annotate the result when you need a precise type
+const city: string = form.getValues('contact.address.city')`}
           language="typescript"
         />
       </section>
@@ -56,20 +69,25 @@ type Paths = FieldPath<{ user: { name: string } }>
           Rules that can be applied to field registration:
         </p>
         <CodeBlock
-          code={`interface ValidationRules {
-  required?: string | boolean
-  min?: { value: number; message: string }
-  max?: { value: number; message: string }
-  minLength?: { value: number; message: string }
-  maxLength?: { value: number; message: string }
-  pattern?: { value: RegExp; message: string }
-  validate?: ValidatorFn | Record<string, ValidatorFn>
+          code={`interface ValidationRules<TValue = any> {
+  required?: boolean | string
+  min?: number | { value: number; message: string }
+  max?: number | { value: number; message: string }
+  minLength?: number | { value: number; message: string }
+  maxLength?: number | { value: number; message: string }
+  pattern?: RegExp | { value: RegExp; message: string }
+  validate?: ValidateFn<TValue> | Record<string, ValidateFn<TValue>>
+  deps?: string[] // fields whose changes re-validate this one
 }
 
-type ValidatorFn = (value: any) =>
-  | boolean
-  | string
-  | Promise<boolean | string>`}
+type ValidateFn<TValue = any> = (
+  value: TValue,
+  formValues: FieldValues,
+  signal?: AbortSignal // aborted when a newer validation of the field starts
+) => ValidateResult | Promise<ValidateResult>
+
+// true / undefined / '' = valid, false = 'Validation failed', string = error message
+type ValidateResult = boolean | string | undefined`}
           language="typescript"
         />
 
@@ -98,9 +116,11 @@ type ValidatorFn = (value: any) =>
           code={`interface FieldRegistration {
   name: string
   ref: (element: HTMLElement | null) => void
-  onChange: (event: Event) => void
-  onBlur: (event: Event) => void
+  onChange: (event: any) => void // DOM/React event or a plain value
+  onBlur: (event?: any) => void
+  onFocus: (event?: any) => void
   value: any
+  disabled?: boolean
 }`}
           language="typescript"
         />
@@ -133,16 +153,27 @@ type DirtyFields<TValues> = {
           Return value from <code className="text-primary">useFieldArray()</code>:
         </p>
         <CodeBlock
-          code={`interface FieldArrayReturn<TValues, TName> {
-  fields: Array<{ id: string } & FieldArrayItem>
-  append: (value: FieldArrayItem) => void
-  prepend: (value: FieldArrayItem) => void
-  insert: (index: number, value: FieldArrayItem) => void
-  remove: (index: number) => void
-  move: (from: number, to: number) => void
+          code={`interface FieldArrayItem {
+  id: string // stable key for React
+  [key: string]: any // the item's fields (primitive items: { id, value })
+}
+
+interface FieldArrayOptions {
+  shouldFocus?: boolean
+  focusIndex?: number
+  focusName?: string
+}
+
+interface FieldArrayReturn {
+  fields: FieldArrayItem[]
+  append: (value: any, options?: FieldArrayOptions) => void
+  prepend: (value: any, options?: FieldArrayOptions) => void
+  insert: (index: number, value: any, options?: FieldArrayOptions) => void
+  remove: (index?: number | number[]) => void // no index: remove all
   swap: (indexA: number, indexB: number) => void
-  update: (index: number, value: FieldArrayItem) => void
-  replace: (values: FieldArrayItem[]) => void
+  move: (from: number, to: number) => void
+  update: (index: number, value: any) => void
+  replace: (values: any[]) => void
 }`}
           language="typescript"
         />
@@ -157,15 +188,13 @@ type DirtyFields<TValues> = {
         </p>
         <CodeBlock
           code={`interface Plugin<TValues extends FieldValues = FieldValues> {
-  name: string
-  version?: string
-  dependencies?: string[]
-  install: (kernel: Kernel<TValues>) => PluginAPI | void
-  uninstall?: (kernel: Kernel<TValues>) => void
-}
-
-interface PluginAPI {
-  [key: string]: any
+  name: string // unique
+  version: string
+  type: 'core' | 'optional'
+  install(kernel: any): void | Promise<void> // receives the form's Kernel
+  uninstall(): void | Promise<void>
+  hooks?: PluginHooks<TValues>
+  api?: Record<string, unknown> // returned by form.getPlugin(name)
 }`}
           language="typescript"
         />
@@ -177,8 +206,9 @@ interface PluginAPI {
         <CodeBlock
           code={`interface PluginInfo {
   name: string
-  version?: string
-  dependencies?: string[]
+  version: string
+  type: 'core' | 'optional'
+  enabled: boolean
 }`}
           language="typescript"
         />
@@ -193,15 +223,20 @@ interface PluginAPI {
         </p>
         <CodeBlock
           code={`type EventType =
+  | 'register'
+  | 'unregister'
   | 'change'
   | 'blur'
   | 'focus'
-  | 'submit'
-  | 'reset'
   | 'validate'
+  | 'submit'
+  | 'submit-success'
+  | 'submit-error'
+  | 'reset'
   | 'error'
-  | 'register'
-  | 'unregister'`}
+  | 'state-change'
+  | 'autosave'    // autosave plugin
+  | 'step-change' // wizard plugin`}
           language="typescript"
         />
 
@@ -210,14 +245,30 @@ interface PluginAPI {
           Event object structure:
         </p>
         <CodeBlock
-          code={`interface FormEvent<TValues> {
-  type: EventType
-  name?: string
-  value?: any
-  prevValue?: any
-  errors?: FormErrors<TValues>
+          code={`// A union of one interface per event type, for example:
+interface ChangeEvent {
+  type: 'change'
+  name: string
+  value: any
+  prevValue: any
+  shouldValidate?: boolean
   timestamp: number
-}`}
+}
+
+interface SubmitErrorEvent<TValues extends FieldValues> {
+  type: 'submit-error'
+  errors: FormErrors<TValues>
+  timestamp: number
+}
+
+interface StateChangeEvent<TValues extends FieldValues> {
+  type: 'state-change'
+  state: FormState<TValues>
+  timestamp: number
+}
+
+// form.on() narrows the event by its type
+form.on('change', (event) => console.log(event.name, event.value))`}
           language="typescript"
         />
       </section>
@@ -230,11 +281,9 @@ interface PluginAPI {
           Make all properties optional recursively:
         </p>
         <CodeBlock
-          code={`type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object
-    ? DeepPartial<T[P]>
-    : T[P]
-}`}
+          code={`type DeepPartial<T> = T extends object
+  ? { [P in keyof T]?: DeepPartial<T[P]> }
+  : T`}
           language="typescript"
         />
 
@@ -259,25 +308,34 @@ unsubscribe()`}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Importing Types</h2>
         <p className="text-muted-foreground mb-4">
-          All types are exported from the main package:
+          Core types are exported from the main package:
         </p>
         <CodeBlock
           code={`import type {
   FormOptions,
+  FormState,
   FieldValues,
   FieldPath,
   ValidationRules,
+  ValidationMode,
+  ValidateFn,
   FormErrors,
   FieldRegistration,
   TouchedFields,
   DirtyFields,
   FieldArrayReturn,
+  FieldArrayItem,
   Plugin,
+  PluginHooks,
   EventType,
   FormEvent,
   DeepPartial,
   Unsubscribe,
-} from '@oxog/formkeeper'`}
+  Form,
+} from '@oxog/formkeeper'
+
+// Plugin option/API types come from the plugins entry
+import type { WizardAPI, PersistOptions } from '@oxog/formkeeper/plugins'`}
           language="typescript"
         />
       </section>

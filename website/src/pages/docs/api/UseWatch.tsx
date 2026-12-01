@@ -32,7 +32,8 @@ function FormSummary() {
         props={[
           { name: 'useWatch()', type: '() => TValues', description: 'Watch all form values' },
           { name: 'useWatch(name)', type: '(name: string) => any', description: 'Watch a specific field' },
-          { name: 'useWatch(name, callback)', type: '(name: string, cb: Function) => void', description: 'Watch with callback (no re-render)' },
+          { name: 'useWatch(name, callback)', type: '(name: string, cb: (value, prevValue) => void) => void', description: 'Watch with callback (no re-render)' },
+          { name: 'useWatch(callback)', type: '(cb: (values, prevValues) => void) => void', description: 'Watch all values with callback (no re-render)' },
         ]}
       />
 
@@ -95,7 +96,6 @@ function FormSummary() {
   // This won't cause re-renders
   useWatch('price', (value, prevValue) => {
     console.log(\`Price changed: \${prevValue} → \${value}\`)
-
     // Track analytics
     analytics.track('price_changed', { from: prevValue, to: value })
   })
@@ -109,7 +109,6 @@ function AutoSaveIndicator() {
   useWatch('content', (value, prevValue) => {
     if (value !== prevValue) {
       setSaved(false)
-      // Debounced save
       saveContent(value).then(() => setSaved(true))
     }
   })
@@ -149,7 +148,7 @@ function AutoSaveIndicator() {
 }
 
 function CartTotal() {
-  const items = useWatch('items')
+  const items = useWatch<{ quantity: number; price: number }[]>('items')
 
   const total = useMemo(() => {
     return (items || []).reduce((sum, item) => {
@@ -162,33 +161,33 @@ function CartTotal() {
 
       <h2>Performance Optimization</h2>
       <p>
-        <code>useWatch</code> only triggers re-renders when the watched value changes:
+        <code>useWatch(name)</code> only triggers re-renders when the watched value changes:
       </p>
-      <CodeBlock language="tsx">{`// ✅ Optimized - only re-renders when 'email' changes
+      <CodeBlock language="tsx">{`// ✅ Re-renders only when 'email' changes
 function EmailPreview() {
   const email = useWatch('email')
   return <span>{email}</span>
 }
 
-// ❌ Less optimal - re-renders on any form change
-function EmailPreview() {
-  const { formState } = useFormContext()
-  return <span>{formState.values.email}</span>
+// ❌ Less optimal - re-renders when anything in the form changes
+function ValuesPreview() {
+  const { values } = useFormState()
+  return <span>{values.email}</span>
 }`}</CodeBlock>
 
       <h2>With useFormContext</h2>
-      <CodeBlock language="tsx">{`import { useWatch, useFormContext } from '@oxog/formkeeper/react'
+      <CodeBlock language="tsx">{`import { useWatch, useFormState } from '@oxog/formkeeper/react'
 
 function SmartSubmitButton() {
-  const { formState } = useFormContext()
+  const { isSubmitting } = useFormState({ select: ['isSubmitting'] })
   const email = useWatch('email')
   const password = useWatch('password')
 
-  const canSubmit = email && password && !formState.isSubmitting
+  const canSubmit = email && password && !isSubmitting
 
   return (
     <button type="submit" disabled={!canSubmit}>
-      {formState.isSubmitting ? 'Submitting...' : 'Submit'}
+      {isSubmitting ? 'Submitting...' : 'Submit'}
     </button>
   )
 }`}</CodeBlock>

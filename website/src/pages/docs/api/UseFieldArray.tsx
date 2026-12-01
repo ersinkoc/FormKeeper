@@ -44,11 +44,11 @@ export default function UseFieldArray() {
       <h2>Return Value</h2>
       <PropsTable
         props={[
-          { name: 'fields', type: 'FieldArrayItem[]', description: 'Array of field items with unique id' },
+          { name: 'fields', type: 'FieldArrayItem[]', description: 'Current items, each with a stable unique id (primitive items: { id, value })' },
           { name: 'append', type: '(value, options?) => void', description: 'Add item to end of array' },
           { name: 'prepend', type: '(value, options?) => void', description: 'Add item to beginning of array' },
           { name: 'insert', type: '(index, value, options?) => void', description: 'Insert item at specific index' },
-          { name: 'remove', type: '(index | number[]) => void', description: 'Remove item(s) by index' },
+          { name: 'remove', type: '(index? | number[]) => void', description: 'Remove item(s) by index; without an index, remove all items' },
           { name: 'swap', type: '(indexA, indexB) => void', description: 'Swap two items' },
           { name: 'move', type: '(from, to) => void', description: 'Move item to new position' },
           { name: 'update', type: '(index, value) => void', description: 'Update item at index' },
@@ -81,7 +81,7 @@ function OrderForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <CustomerField />
         <ItemsList />
         <OrderTotal />
@@ -92,7 +92,7 @@ function OrderForm() {
 }
 
 function ItemsList() {
-  const { fields, append, remove, move, swap } = useFieldArray('items')
+  const { fields, append, remove, move } = useFieldArray('items')
 
   return (
     <div className="items">
@@ -164,9 +164,9 @@ append({ name: '', price: 0 })
 append(
   { name: '', price: 0 },
   {
-    shouldFocus: true,    // Focus the new item
-    focusIndex: 0,        // Which field in the item to focus
-    focusName: 'name'     // Alternative: focus by field name
+    shouldFocus: true,        // Focus the new item's first registered input
+    focusIndex: 0,            // Focus item 0 instead of the new item
+    focusName: 'items.0.name' // Alternative: focus this exact field path
   }
 )`}</CodeBlock>
 
@@ -180,8 +180,7 @@ remove(2)
 remove([0, 2, 4])
 
 // Remove all items
-const { replace } = useFieldArray('items')
-replace([])`}</CodeBlock>
+remove()`}</CodeBlock>
 
       <h2>Nested Arrays</h2>
       <CodeBlock language="tsx">{`// For nested structures like:
@@ -199,10 +198,10 @@ function GroupItems({ groupIndex }: { groupIndex: number }) {
           <ItemField
             name={\`groups.\${groupIndex}.items.\${index}.name\`}
           />
-          <button onClick={() => remove(index)}>Remove</button>
+          <button type="button" onClick={() => remove(index)}>Remove</button>
         </div>
       ))}
-      <button onClick={() => append({ name: '' })}>Add Item</button>
+      <button type="button" onClick={() => append({ name: '' })}>Add Item</button>
     </div>
   )
 }`}</CodeBlock>
@@ -227,7 +226,7 @@ function GroupItems({ groupIndex }: { groupIndex: number }) {
 
       <h2>Computed Values</h2>
       <CodeBlock language="tsx">{`function OrderTotal() {
-  const items = useWatch('items')
+  const items = useWatch<{ quantity: number; price: number }[]>('items')
 
   const total = useMemo(() => {
     return items?.reduce((sum, item) => {

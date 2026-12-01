@@ -47,7 +47,7 @@ const examples: Example[] = [
   {
     id: 'async-validation',
     title: 'Async Validation',
-    description: 'Username availability check with debounced async validation.',
+    description: 'Username availability check with an async validator.',
     tags: ['React', 'Async', 'Validation'],
     difficulty: 'Intermediate',
   },

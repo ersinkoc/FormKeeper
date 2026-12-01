@@ -36,7 +36,7 @@ function LoginForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         {/* Fields go here */}
       </form>
     </FormProvider>
@@ -134,7 +134,7 @@ function LoginForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="login-form">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="login-form">
         <EmailField />
         <PasswordField />
 

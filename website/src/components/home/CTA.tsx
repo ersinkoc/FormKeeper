@@ -20,7 +20,7 @@ export function CTA() {
             Ready to Build Better Forms?
           </h2>
           <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Start building type-safe, performant forms with FormKeeper today.
+            Start building forms with FormKeeper today.
             Explore our documentation or try it out in the playground.
           </p>
 

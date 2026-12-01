@@ -20,29 +20,38 @@ export default defineConfig({
   }
 })
 
-// tests/setup.ts
-import '@testing-library/jest-dom'`}</CodeBlock>
+// tests/setup.ts (jest-dom matchers + types for Vitest)
+import '@testing-library/jest-dom/vitest'`}</CodeBlock>
 
       <h2>Testing Form Initialization</h2>
       <CodeBlock language="tsx">{`import { render, screen } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import { useForm, FormProvider, useField } from '@oxog/formkeeper/react'
 
-function TestForm({ initialValues, onSubmit }) {
-  const form = useForm({ initialValues, onSubmit })
+interface TestFormProps {
+  initialValues: { email: string }
+  onSubmit: (values: { email: string }) => void | Promise<void>
+}
+
+function TestForm({ initialValues, onSubmit }: TestFormProps) {
+  const form = useForm({ initialValues, onSubmit, mode: 'onBlur' })
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <EmailField />
-        <button type="submit">Submit</button>
+        <button type="submit" disabled={form.formState.isSubmitting}>Submit</button>
       </form>
     </FormProvider>
   )
 }
 
 function EmailField() {
-  const { register, error, touched } = useField('email')
+  const { register, error, touched } = useField('email', {
+    required: 'Email is required',
+    pattern: { value: /^\\S+@\\S+\\.\\S+$/, message: 'Invalid email' },
+  })
+
   return (
     <div>
       <input {...register()} data-testid="email-input" />
@@ -306,14 +315,15 @@ describe('Validation Rules', () => {
 
       <h2>Testing Field Arrays</h2>
       <CodeBlock language="tsx">{`describe('Field Arrays', () => {
+  type Item = { name: string }
+
   it('should add items to array', () => {
     const form = createForm({
-      initialValues: { items: [] },
+      initialValues: { items: [] as Item[] },
       onSubmit: () => {}
     })
 
     const { append } = form.useFieldArray('items')
-
     append({ name: 'Item 1' })
     append({ name: 'Item 2' })
 
@@ -328,11 +338,10 @@ describe('Validation Rules', () => {
     })
 
     const { remove } = form.useFieldArray('items')
-
     remove(1) // Remove 'B'
 
     expect(form.getValues('items')).toHaveLength(2)
-    expect(form.getValues('items').map(i => i.name)).toEqual(['A', 'C'])
+    expect(form.getValues('items').map((i: Item) => i.name)).toEqual(['A', 'C'])
   })
 
   it('should reorder items', () => {
@@ -342,15 +351,15 @@ describe('Validation Rules', () => {
     })
 
     const { move } = form.useFieldArray('items')
-
     move(0, 2) // Move A to end
 
-    expect(form.getValues('items').map(i => i.name)).toEqual(['B', 'C', 'A'])
+    expect(form.getValues('items').map((i: Item) => i.name)).toEqual(['B', 'C', 'A'])
   })
 })`}</CodeBlock>
 
       <h2>Testing Plugins</h2>
-      <CodeBlock language="tsx">{`import { createWizardPlugin } from '@oxog/formkeeper/plugins'
+      <CodeBlock language="tsx">{`import { createForm } from '@oxog/formkeeper'
+import { createWizardPlugin, type WizardAPI } from '@oxog/formkeeper/plugins'
 
 describe('Wizard Plugin', () => {
   it('should navigate between steps', async () => {
@@ -359,32 +368,34 @@ describe('Wizard Plugin', () => {
       plugins: [
         createWizardPlugin({
           steps: [
-            { id: 'step1', fields: ['name'] },
-            { id: 'step2', fields: ['email'] }
+            { id: 'step1', title: 'Name', fields: ['name'] },
+            { id: 'step2', title: 'Email', fields: ['email'] }
           ]
         })
       ],
       onSubmit: () => {}
     })
 
-    const wizard = form.getPlugin('wizard')
-
-    expect(wizard.currentStep.id).toBe('step1')
+    const wizard = form.getPlugin<WizardAPI>('wizard')!
+    expect(wizard.getCurrentStepConfig().id).toBe('step1')
 
     await wizard.next()
-    expect(wizard.currentStep.id).toBe('step2')
+    expect(wizard.getCurrentStepConfig().id).toBe('step2')
 
-    wizard.prev()
-    expect(wizard.currentStep.id).toBe('step1')
+    wizard.back()
+    expect(wizard.getCurrentStepConfig().id).toBe('step1')
   })
 
   it('should validate before step change', async () => {
     const form = createForm({
-      initialValues: { name: '' },
+      initialValues: { name: '', email: '' },
       plugins: [
         createWizardPlugin({
-          steps: [{ id: 'step1', fields: ['name'] }],
-          validateOnStepChange: true
+          steps: [
+            { id: 'step1', title: 'Name', fields: ['name'] },
+            { id: 'step2', title: 'Email', fields: ['email'] }
+          ],
+          validateOnNext: true // default
         })
       ],
       onSubmit: () => {}
@@ -392,16 +403,19 @@ describe('Wizard Plugin', () => {
 
     form.register('name', { required: 'Name is required' })
 
-    const wizard = form.getPlugin('wizard')
+    const wizard = form.getPlugin<WizardAPI>('wizard')!
     const result = await wizard.next()
 
     expect(result).toBe(false) // Should not proceed
+    expect(wizard.getCurrentStep()).toBe(0)
     expect(form.getError('name')).toBe('Name is required')
   })
 })`}</CodeBlock>
 
       <h2>Integration Testing</h2>
-      <CodeBlock language="tsx">{`describe('Complete Form Flow', () => {
+      <CodeBlock language="tsx">{`// CheckoutWizard: your wizard component (see the Multi-Step Forms guide),
+// here taking an onSubmit prop and labelled inputs
+describe('Complete Form Flow', () => {
   it('should complete multi-step form', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
@@ -414,12 +428,12 @@ describe('Wizard Plugin', () => {
     await user.click(screen.getByRole('button', { name: /next/i }))
 
     // Step 2: Shipping
-    await user.type(screen.getByLabelText(/address/i), '123 Main St')
+    await user.type(await screen.findByLabelText(/address/i), '123 Main St')
     await user.type(screen.getByLabelText(/city/i), 'New York')
     await user.click(screen.getByRole('button', { name: /next/i }))
 
     // Step 3: Payment
-    await user.type(screen.getByLabelText(/card/i), '4111111111111111')
+    await user.type(await screen.findByLabelText(/card/i), '4111111111111111')
     await user.click(screen.getByRole('button', { name: /complete/i }))
 
     await waitFor(() => {

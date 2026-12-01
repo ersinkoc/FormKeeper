@@ -31,7 +31,7 @@ export function RegistrationForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-md mx-auto p-6 space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-md mx-auto p-6 space-y-4">
         <h2 className="text-2xl font-bold text-center mb-6">Create Account</h2>
 
         <EmailField />
@@ -101,14 +101,14 @@ function ConfirmPasswordField() {
 }
 
 function TermsField() {
-  const { register, error, touched } = useField('acceptTerms', {
+  const { register, value, error, touched } = useField('acceptTerms', {
     validate: (value) => value === true || 'You must accept the terms',
   })
 
   return (
     <div className="space-y-1">
       <label className="flex items-center gap-2">
-        <input {...register()} type="checkbox" className="rounded" />
+        <input {...register()} type="checkbox" checked={!!value} className="rounded" />
         <span className="text-sm">I accept the terms and conditions</span>
       </label>
       {touched && error && <p className="text-sm text-red-500">{error}</p>}

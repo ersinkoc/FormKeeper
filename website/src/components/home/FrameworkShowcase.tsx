@@ -15,24 +15,36 @@ function ContactForm() {
     },
   })
 
-  const nameField = useField('name', { required: 'Name is required' })
-  const emailField = useField('email', {
+  return (
+    <FormProvider form={form}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
+        <ContactFields />
+        <button type="submit" disabled={form.formState.isSubmitting}>Send</button>
+      </form>
+    </FormProvider>
+  )
+}
+
+// useField() reads the form from <FormProvider>, so fields live in a child
+function ContactFields() {
+  const name = useField('name', { required: 'Name is required' })
+  const email = useField('email', {
     required: 'Email is required',
-    pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' }
+    pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' },
   })
-  const messageField = useField('message', {
-    minLength: { value: 10, message: 'Min 10 characters' }
+  const message = useField('message', {
+    minLength: { value: 10, message: 'Min 10 characters' },
   })
 
   return (
-    <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
-        <input {...nameField.register()} placeholder="Name" />
-        <input {...emailField.register()} placeholder="Email" />
-        <textarea {...messageField.register()} placeholder="Message" />
-        <button type="submit">Send</button>
-      </form>
-    </FormProvider>
+    <>
+      <input {...name.register()} placeholder="Name" />
+      {name.touched && name.error && <span>{name.error}</span>}
+      <input {...email.register()} placeholder="Email" />
+      {email.touched && email.error && <span>{email.error}</span>}
+      <textarea {...message.register()} placeholder="Message" />
+      {message.touched && message.error && <span>{message.error}</span>}
+    </>
   )
 }`,
   },
@@ -48,21 +60,27 @@ const { handleSubmit, isSubmitting } = useForm({
   },
 })
 
-const nameField = useField('name', { required: 'Name is required' })
-const emailField = useField('email', {
-  required: 'Email is required',
-  pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' }
+// useForm() makes the form available to useField() in this component
+const { value: name, error: nameError, register: nameField } = useField('name', {
+  required: 'Name is required',
 })
-const messageField = useField('message', {
-  minLength: { value: 10, message: 'Min 10 characters' }
+const { value: email, error: emailError, register: emailField } = useField('email', {
+  required: 'Email is required',
+  pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' },
+})
+const { value: message, error: messageError, register: messageField } = useField('message', {
+  minLength: { value: 10, message: 'Min 10 characters' },
 })
 </script>
 
 <template>
   <form @submit="handleSubmit">
-    <input v-model="nameField.value" placeholder="Name" />
-    <input v-model="emailField.value" placeholder="Email" />
-    <textarea v-model="messageField.value" placeholder="Message" />
+    <input :value="name" @input="nameField().onChange" @blur="nameField().onBlur" placeholder="Name" />
+    <span v-if="nameError">{{ nameError }}</span>
+    <input :value="email" @input="emailField().onChange" @blur="emailField().onBlur" placeholder="Email" />
+    <span v-if="emailError">{{ emailError }}</span>
+    <textarea :value="message" @input="messageField().onChange" @blur="messageField().onBlur" placeholder="Message" />
+    <span v-if="messageError">{{ messageError }}</span>
     <button type="submit" :disabled="isSubmitting">Send</button>
   </form>
 </template>`,
@@ -79,26 +97,30 @@ const messageField = useField('message', {
     },
   })
 
-  const nameField = fieldStore(form, 'name', { required: 'Required' })
-  const emailField = fieldStore(form, 'email', {
+  // fieldStore() takes the underlying form instance
+  const name = fieldStore(form.form, 'name', { required: 'Required' })
+  const email = fieldStore(form.form, 'email', {
     required: 'Required',
-    pattern: { value: /^\\S+@\\S+$/, message: 'Invalid' }
+    pattern: { value: /^\\S+@\\S+$/, message: 'Invalid' },
   })
-  const messageField = fieldStore(form, 'message', {
-    minLength: { value: 10, message: 'Min 10 chars' }
+  const message = fieldStore(form.form, 'message', {
+    minLength: { value: 10, message: 'Min 10 chars' },
   })
 </script>
 
 <form on:submit|preventDefault={form.handleSubmit}>
-  <input bind:value={$nameField.value} placeholder="Name" />
-  <input bind:value={$emailField.value} placeholder="Email" />
-  <textarea bind:value={$messageField.value} placeholder="Message" />
+  <input value={$name.value} on:input={name.register().onChange} on:blur={name.register().onBlur} placeholder="Name" />
+  {#if $name.error}<span>{$name.error}</span>{/if}
+  <input value={$email.value} on:input={email.register().onChange} on:blur={email.register().onBlur} placeholder="Email" />
+  {#if $email.error}<span>{$email.error}</span>{/if}
+  <textarea value={$message.value} on:input={message.register().onChange} on:blur={message.register().onBlur} placeholder="Message" />
+  {#if $message.error}<span>{$message.error}</span>{/if}
   <button type="submit" disabled={$form.isSubmitting}>Send</button>
 </form>`,
   },
   vanilla: {
     label: 'Vanilla JS',
-    code: `import { createForm } from '@oxog/formkeeper'
+    code: `import { createForm, type FieldRegistration } from '@oxog/formkeeper'
 
 const form = createForm({
   initialValues: { name: '', email: '', message: '' },
@@ -107,23 +129,27 @@ const form = createForm({
   },
 })
 
-// Register fields
-const nameReg = form.register('name', { required: 'Name is required' })
-const emailReg = form.register('email', {
-  required: 'Email is required',
-  pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' }
-})
-const messageReg = form.register('message', {
-  minLength: { value: 10, message: 'Min 10 characters' }
-})
+// Wire a registered field to an <input>/<textarea> by id
+function bind(id: string, field: FieldRegistration) {
+  const el = document.getElementById(id) as HTMLInputElement
+  el.addEventListener('input', field.onChange)
+  el.addEventListener('blur', field.onBlur)
+}
 
-// Bind to DOM elements
-document.querySelector('#name').addEventListener('change', nameReg.onChange)
-document.querySelector('#email').addEventListener('change', emailReg.onChange)
-document.querySelector('#message').addEventListener('change', messageReg.onChange)
+bind('name', form.register('name', { required: 'Name is required' }))
+bind('email', form.register('email', {
+  required: 'Email is required',
+  pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' },
+}))
+bind('message', form.register('message', {
+  minLength: { value: 10, message: 'Min 10 characters' },
+}))
+
+// Show errors whenever the form state changes
+form.on('state-change', ({ state }) => console.log(state.errors))
 
 // Handle form submission
-document.querySelector('form').addEventListener('submit', form.handleSubmit)`,
+document.querySelector('form')!.addEventListener('submit', form.handleSubmit)`,
   },
 }
 

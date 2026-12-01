@@ -5,9 +5,14 @@ import { CodeBlock } from '@/components/code/CodeBlock'
 import { BrowserWindow } from '@/components/code/BrowserWindow'
 import { LiveAutosave } from '@/components/examples'
 
-const autosaveCode = `import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
-import { createAutosavePlugin } from '@oxog/formkeeper/plugins/autosave'
-import { useState } from 'react'
+const autosaveCode = `import { useEffect, useState } from 'react'
+import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
+import {
+  createAutosavePlugin,
+  createPersistPlugin,
+  type PersistAPI,
+} from '@oxog/formkeeper/plugins'
+import { Save, Clock } from 'lucide-react'
 
 interface DraftValues {
   title: string
@@ -15,7 +20,13 @@ interface DraftValues {
   tags: string
 }
 
+// Your API call
+async function saveDraft(values: DraftValues) {
+  await fetch('/api/drafts/current', { method: 'PUT', body: JSON.stringify(values) })
+}
+
 export function AutosaveForm() {
+  const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
 
   const form = useForm<DraftValues>({
@@ -25,45 +36,50 @@ export function AutosaveForm() {
       tags: '',
     },
     plugins: [
+      // Keep a local copy in localStorage and restore it on page load
+      createPersistPlugin({ key: 'draft-post' }),
+      // Save to the server 1 second after the last change
       createAutosavePlugin({
-        // Save after 1 second of inactivity
-        debounce: 1000,
-        // Save to localStorage
-        storage: 'localStorage',
-        key: 'draft-post',
-        // Callback when saved
-        onSave: (values) => {
-          setLastSaved(new Date())
-          console.log('Draft saved:', values)
-        },
-        // Restore on mount
-        restoreOnMount: true,
+        debounceMs: 1000,
+        onSave: saveDraft,
       }),
     ],
     onSubmit: async (values) => {
-      // Clear draft after successful submit
-      const autosave = form.getPlugin('autosave')
-      autosave.clear()
       console.log('Published:', values)
+      // Clear the local draft after a successful submit
+      discardDraft()
       alert('Post published!')
     },
   })
 
-  const autosave = form.getPlugin('autosave')
+  // Autosave progress is reported as 'autosave' events
+  useEffect(
+    () =>
+      form.on('autosave', (event) => {
+        setIsSaving(event.status === 'start')
+        if (event.status === 'success') setLastSaved(new Date())
+      }),
+    [form]
+  )
+
+  function discardDraft() {
+    form.getPlugin<PersistAPI>('persist')?.clear()
+    form.reset()
+  }
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-2xl mx-auto p-6">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-2xl mx-auto p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold">Write Post</h2>
           <div className="flex items-center gap-2 text-sm text-gray-500">
-            {autosave.isSaving && (
+            {isSaving && (
               <>
                 <Save className="w-4 h-4 animate-pulse" />
                 Saving...
               </>
             )}
-            {!autosave.isSaving && lastSaved && (
+            {!isSaving && lastSaved && (
               <>
                 <Clock className="w-4 h-4" />
                 Saved {lastSaved.toLocaleTimeString()}
@@ -79,7 +95,7 @@ export function AutosaveForm() {
         <div className="flex gap-4 mt-6">
           <button
             type="button"
-            onClick={() => autosave.clear()}
+            onClick={discardDraft}
             className="px-4 py-2 border rounded-md"
           >
             Discard Draft
@@ -148,7 +164,7 @@ export function AutosaveExample() {
 
         <h1 className="text-4xl font-bold mb-4">Auto-save Draft</h1>
         <p className="text-lg text-muted-foreground">
-          Automatically save form progress with the Autosave plugin and restore on page reload.
+          Save drafts to your server with the Autosave plugin and keep a local copy with the Persist plugin, restored on page reload.
         </p>
       </div>
 
@@ -179,15 +195,15 @@ export function AutosaveExample() {
         <ul className="space-y-3">
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>Autosave Plugin</strong> - Debounced auto-save to localStorage/sessionStorage</div>
+            <div><strong>Autosave plugin</strong> - Calls your onSave 1 second (debounceMs) after the last change</div>
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>restoreOnMount</strong> - Automatically restore saved draft on page load</div>
+            <div><strong>Persist plugin</strong> - Stores the values in localStorage and restores them when the form is created</div>
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>clear()</strong> - Remove saved draft after successful submission</div>
+            <div><strong>autosave events</strong> - start / success / error, for a save indicator</div>
           </li>
         </ul>
       </section>

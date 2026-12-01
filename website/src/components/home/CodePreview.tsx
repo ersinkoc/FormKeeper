@@ -13,7 +13,7 @@ function LoginForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <EmailField />
         <PasswordField />
         <button type="submit" disabled={form.formState.isSubmitting}>
@@ -58,11 +58,11 @@ export function CodePreview() {
             </p>
             <ul className="space-y-3">
               {[
-                'Type-safe with full TypeScript support',
+                'Written in TypeScript, typed form values',
                 'Sync and async validation',
                 'Field-level and form-level validation',
                 'Built-in error handling',
-                'Optimized re-renders',
+                'useField re-renders only when its own field changes',
               ].map((item) => (
                 <li key={item} className="flex items-center gap-3">
                   <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />

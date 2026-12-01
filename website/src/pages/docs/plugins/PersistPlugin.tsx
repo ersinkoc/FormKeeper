@@ -8,8 +8,9 @@ export function PersistPlugin() {
     <div className="max-w-4xl">
       <h1 className="text-4xl font-bold mb-4">Persist Plugin</h1>
       <p className="text-lg text-muted-foreground mb-8">
-        Save form data to localStorage or sessionStorage. Automatically restore
-        on page reload.
+        Save form values to localStorage or sessionStorage and restore them when the
+        form is created again (e.g. after a page reload). Without Web Storage (SSR,
+        blocked storage) the plugin does nothing.
       </p>
 
       {/* Setup */}
@@ -17,7 +18,7 @@ export function PersistPlugin() {
         <h2 className="text-2xl font-semibold mb-4">Setup</h2>
         <CodeBlock
           code={`import { useForm } from '@oxog/formkeeper/react'
-import { PersistPlugin } from '@oxog/formkeeper/plugins'
+import { PersistPlugin, type PersistAPI } from '@oxog/formkeeper/plugins'
 
 const form = useForm({
   initialValues: {
@@ -30,7 +31,11 @@ const form = useForm({
       key: 'contact-form',  // Storage key
     }),
   ],
-  onSubmit: (values) => console.log(values),
+  onSubmit: async (values) => {
+    await sendMessage(values)
+    // Persisted data is not removed automatically: clear it after a successful submit
+    form.getPlugin<PersistAPI>('persist')?.clear()
+  },
 })`}
           language="typescript"
           filename="persist-setup.ts"
@@ -59,33 +64,39 @@ const form = useForm({
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">storage</td>
-                <td className="py-3 px-4 font-mono">Storage</td>
-                <td className="py-3 px-4">localStorage</td>
-                <td className="py-3 px-4 text-muted-foreground">Storage backend</td>
+                <td className="py-3 px-4 font-mono">'local' | 'session'</td>
+                <td className="py-3 px-4">'local'</td>
+                <td className="py-3 px-4 text-muted-foreground">localStorage or sessionStorage</td>
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">debounceMs</td>
                 <td className="py-3 px-4 font-mono">number</td>
                 <td className="py-3 px-4">300</td>
-                <td className="py-3 px-4 text-muted-foreground">Debounce time</td>
+                <td className="py-3 px-4 text-muted-foreground">Delay (ms) between a change and the save</td>
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">include</td>
                 <td className="py-3 px-4 font-mono">string[]</td>
                 <td className="py-3 px-4">All fields</td>
-                <td className="py-3 px-4 text-muted-foreground">Fields to persist</td>
+                <td className="py-3 px-4 text-muted-foreground">Top-level keys to persist</td>
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">exclude</td>
                 <td className="py-3 px-4 font-mono">string[]</td>
                 <td className="py-3 px-4">[]</td>
-                <td className="py-3 px-4 text-muted-foreground">Fields to skip</td>
+                <td className="py-3 px-4 text-muted-foreground">Top-level keys to skip</td>
               </tr>
               <tr className="border-b">
-                <td className="py-3 px-4 font-mono text-primary">clearOnSubmit</td>
-                <td className="py-3 px-4 font-mono">boolean</td>
-                <td className="py-3 px-4">true</td>
-                <td className="py-3 px-4 text-muted-foreground">Clear after submit</td>
+                <td className="py-3 px-4 font-mono text-primary">merge</td>
+                <td className="py-3 px-4 font-mono">'merge' | 'replace'</td>
+                <td className="py-3 px-4">'merge'</td>
+                <td className="py-3 px-4 text-muted-foreground">Deep-merge stored values into the current ones, or replace each stored top-level value</td>
+              </tr>
+              <tr className="border-b">
+                <td className="py-3 px-4 font-mono text-primary">serialize / deserialize</td>
+                <td className="py-3 px-4 font-mono">functions</td>
+                <td className="py-3 px-4">JSON</td>
+                <td className="py-3 px-4 text-muted-foreground">Custom (de)serialization of the stored string</td>
               </tr>
             </tbody>
           </table>
@@ -96,19 +107,24 @@ const form = useForm({
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Persist API</h2>
         <CodeBlock
-          code={`const persist = form.getPlugin('persist')
+          code={`import type { PersistAPI } from '@oxog/formkeeper/plugins'
 
-// Manual save
+const persist = form.getPlugin<PersistAPI>('persist')!
+
+// Manual save (normally saved debounced after each change and on beforeunload)
 persist.save()
+
+// Load stored values into the form again (done automatically on install)
+persist.load()
 
 // Clear stored data
 persist.clear()
 
 // Check if data exists
-const hasData = persist.hasStoredData()
+const hasData = persist.hasPersistedData()
 
-// Get raw stored data
-const data = persist.getStoredData()`}
+// Get raw stored data (the JSON string)
+const data = persist.getPersistedData()`}
           language="typescript"
         />
       </section>
@@ -121,7 +137,7 @@ const data = persist.getStoredData()`}
         <CodeBlock
           code={`PersistPlugin({
   key: 'my-form',
-  storage: sessionStorage,  // Clear when browser closes
+  storage: 'session',  // sessionStorage: cleared when the tab closes
 })`}
           language="typescript"
         />
@@ -142,26 +158,20 @@ PersistPlugin({
           language="typescript"
         />
 
-        <h3 className="text-xl font-semibold mb-3 mt-6">Custom Storage</h3>
+        <h3 className="text-xl font-semibold mb-3 mt-6">Custom Serialization</h3>
         <CodeBlock
-          code={`// Use any Storage-compatible API
-const encryptedStorage = {
-  getItem(key) {
-    const data = localStorage.getItem(key)
-    return data ? decrypt(data) : null
-  },
-  setItem(key, value) {
-    localStorage.setItem(key, encrypt(value))
-  },
-  removeItem(key) {
-    localStorage.removeItem(key)
-  },
-}
-
+          code={`// Wrap the stored values, e.g. to version them
 PersistPlugin({
-  key: 'sensitive-form',
-  storage: encryptedStorage,
-})`}
+  key: 'profile-form',
+  serialize: (values) => JSON.stringify({ v: 2, values }),
+  deserialize: (data) => {
+    const parsed = JSON.parse(data)
+    return parsed.v === 2 ? parsed.values : {}
+  },
+})
+
+// Note: with a custom serialize, include/exclude are not applied
+// (they filter the values passed to the built-in JSON serializer)`}
           language="typescript"
         />
       </section>

@@ -28,7 +28,7 @@ function ConditionalForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <ShippingSection />
         <BillingSection />
         <button type="submit">Submit</button>
@@ -37,9 +37,20 @@ function ConditionalForm() {
   )
 }
 
+// Checkbox bound to a boolean field
+function Checkbox({ name, label }: { name: string; label: string }) {
+  const { value, register } = useField(name)
+  const { ref, onChange, onBlur } = register()
+  return (
+    <label>
+      <input type="checkbox" ref={ref} checked={!!value} onChange={onChange} onBlur={onBlur} />
+      {label}
+    </label>
+  )
+}
+
 function ShippingSection() {
   const hasShipping = useWatch('hasShipping')
-  const shippingField = useField('hasShipping')
   const addressField = useField('shippingAddress', {
     validate: (value, formValues) => {
       if (formValues.hasShipping && !value) {
@@ -52,10 +63,7 @@ function ShippingSection() {
 
   return (
     <section>
-      <label>
-        <input {...shippingField.register()} type="checkbox" />
-        Ship to different address
-      </label>
+      <Checkbox name="hasShipping" label="Ship to a different address" />
 
       {hasShipping && (
         <div className="form-group">
@@ -71,30 +79,29 @@ function ShippingSection() {
 function BillingSection() {
   const hasShipping = useWatch('hasShipping')
   const sameAsBilling = useWatch('sameAsBilling')
-  const sameField = useField('sameAsBilling')
   const billingField = useField('billingAddress', {
+    // Required whenever the billing input is shown
     validate: (value, formValues) => {
-      if (!formValues.sameAsBilling && !value) {
+      const shown = !formValues.hasShipping || !formValues.sameAsBilling
+      if (shown && !value) {
         return 'Billing address is required'
       }
       return true
     },
-    deps: ['sameAsBilling']
+    deps: ['hasShipping', 'sameAsBilling']
   })
 
   return (
     <section>
       {hasShipping && (
-        <label>
-          <input {...sameField.register()} type="checkbox" />
-          Same as shipping address
-        </label>
+        <Checkbox name="sameAsBilling" label="Billing address is the shipping address" />
       )}
 
       {(!hasShipping || !sameAsBilling) && (
         <div className="form-group">
           <label>Billing Address</label>
           <input {...billingField.register()} />
+          {billingField.error && <span className="error">{billingField.error}</span>}
         </div>
       )}
     </section>
@@ -138,7 +145,16 @@ function DynamicItemsList() {
   )
 }
 
-function ItemRow({ index, onRemove, onMoveUp, onMoveDown, isFirst, isLast }) {
+interface ItemRowProps {
+  index: number
+  onRemove: () => void
+  onMoveUp: () => void
+  onMoveDown: () => void
+  isFirst: boolean
+  isLast: boolean
+}
+
+function ItemRow({ index, onRemove, onMoveUp, onMoveDown, isFirst, isLast }: ItemRowProps) {
   const name = useField(\`items.\${index}.name\`, { required: 'Required' })
   const quantity = useField(\`items.\${index}.quantity\`, { min: 1 })
   const price = useField(\`items.\${index}.price\`, { min: 0 })
@@ -181,17 +197,20 @@ function ItemRow({ index, onRemove, onMoveUp, onMoveDown, isFirst, isLast }) {
 }`}</CodeBlock>
 
       <h2>Schema-Driven Forms</h2>
-      <CodeBlock language="tsx">{`interface FieldSchema {
+      <CodeBlock language="tsx">{`import type { ValidationRules } from '@oxog/formkeeper'
+import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
+
+interface FieldSchema {
   name: string
   type: 'text' | 'number' | 'email' | 'select' | 'checkbox'
   label: string
   required?: boolean
   options?: { value: string; label: string }[]
-  validation?: object
+  validation?: ValidationRules
 }
 
 function SchemaForm({ schema }: { schema: FieldSchema[] }) {
-  const initialValues = schema.reduce((acc, field) => ({
+  const initialValues = schema.reduce<Record<string, unknown>>((acc, field) => ({
     ...acc,
     [field.name]: field.type === 'checkbox' ? false : ''
   }), {})
@@ -203,7 +222,7 @@ function SchemaForm({ schema }: { schema: FieldSchema[] }) {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         {schema.map(fieldSchema => (
           <DynamicField key={fieldSchema.name} schema={fieldSchema} />
         ))}
@@ -244,20 +263,22 @@ function DynamicField({ schema }: { schema: FieldSchema }) {
         </div>
       )
 
-    case 'checkbox':
+    case 'checkbox': {
+      const { ref, onChange, onBlur } = field.register()
       return (
         <label className="checkbox">
-          <input {...field.register()} type="checkbox" />
+          <input type="checkbox" ref={ref} checked={!!field.value} onChange={onChange} onBlur={onBlur} />
           {schema.label}
         </label>
       )
+    }
 
     default:
       return null
   }
 }
 
-// Usage
+// Usage: <SchemaForm schema={formSchema} />
 const formSchema: FieldSchema[] = [
   { name: 'name', type: 'text', label: 'Full Name', required: true },
   { name: 'email', type: 'email', label: 'Email', required: true },
@@ -266,14 +287,13 @@ const formSchema: FieldSchema[] = [
     { value: 'uk', label: 'United Kingdom' }
   ]},
   { name: 'newsletter', type: 'checkbox', label: 'Subscribe to newsletter' }
-]
-
-<SchemaForm schema={formSchema} />`}</CodeBlock>
+]`}</CodeBlock>
 
       <h2>Computed Fields</h2>
       <CodeBlock language="tsx">{`function OrderForm() {
-  const items = useWatch('items')
+  const items = useWatch<{ quantity: number; price: number }[]>('items')
   const discount = useWatch('discount')
+  const discountField = useField('discount', { min: 0, max: 100 })
 
   const subtotal = useMemo(() => {
     return (items || []).reduce((sum, item) =>
@@ -293,7 +313,6 @@ const formSchema: FieldSchema[] = [
           <span>Subtotal</span>
           <span>\${subtotal.toFixed(2)}</span>
         </div>
-
         <div className="row discount">
           <span>Discount</span>
           <input
@@ -304,7 +323,6 @@ const formSchema: FieldSchema[] = [
           />%
           <span>-\${discountAmount.toFixed(2)}</span>
         </div>
-
         <div className="row total">
           <span>Total</span>
           <span>\${total.toFixed(2)}</span>
@@ -316,11 +334,12 @@ const formSchema: FieldSchema[] = [
 
       <h2>Field Cloning</h2>
       <CodeBlock language="tsx">{`function ClonableFields() {
+  const form = useFormContext()
   const { fields, append } = useFieldArray('contacts')
 
+  // Copy the item's current values (setValue/append store a copy)
   const cloneField = (index: number) => {
-    const fieldToClone = fields[index]
-    append({ ...fieldToClone, id: undefined }) // Clone without ID
+    append(form.getValues(\`contacts.\${index}\`))
   }
 
   return (

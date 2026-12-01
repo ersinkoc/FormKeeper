@@ -135,7 +135,7 @@ export function Footer() {
             </a>
           </p>
           <p className="text-sm text-muted-foreground">
-            FormKeeper v1.0.1
+            FormKeeper v{SITE_CONFIG.version}
           </p>
         </div>
       </div>

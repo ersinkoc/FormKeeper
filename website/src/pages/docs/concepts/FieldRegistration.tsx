@@ -41,8 +41,8 @@ const emailField = form.register('email', {
 })
 
 // Apply to DOM element
-const input = document.querySelector('#email')
-input.addEventListener('change', emailField.onChange)
+const input = document.querySelector<HTMLInputElement>('#email')!
+input.addEventListener('input', emailField.onChange)
 input.addEventListener('blur', emailField.onBlur)
 emailField.ref(input)`}
           language="typescript"
@@ -79,7 +79,7 @@ emailField.ref(input)`}
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>onChange</code></td>
                 <td className="px-4 py-2 text-muted-foreground">(event) =&gt; void</td>
-                <td className="px-4 py-2 text-muted-foreground">Handler for value changes</td>
+                <td className="px-4 py-2 text-muted-foreground">Handler for value changes: takes a DOM event (reads <code>value</code>, <code>checked</code>, <code>valueAsNumber</code> or <code>files</code>) or a plain value</td>
               </tr>
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>onBlur</code></td>
@@ -87,9 +87,14 @@ emailField.ref(input)`}
                 <td className="px-4 py-2 text-muted-foreground">Handler for blur events (marks field as touched)</td>
               </tr>
               <tr className="border-t border-border">
+                <td className="px-4 py-2"><code>onFocus</code></td>
+                <td className="px-4 py-2 text-muted-foreground">(event) =&gt; void</td>
+                <td className="px-4 py-2 text-muted-foreground">Handler for focus events</td>
+              </tr>
+              <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>value</code></td>
                 <td className="px-4 py-2 text-muted-foreground">any</td>
-                <td className="px-4 py-2 text-muted-foreground">Current field value</td>
+                <td className="px-4 py-2 text-muted-foreground">Current field value (read from the form state)</td>
               </tr>
             </tbody>
           </table>
@@ -155,13 +160,14 @@ form.register('user.profile.lastName', { required: 'Last name is required' })`}
         </p>
 
         <CodeBlock
-          code={`// Unregister a field
+          code={`// Unregister a field (its value stays in the form values)
 form.unregister('email')
 
-// With shouldUnregister option, fields auto-unregister on unmount
-const form = createForm({
+// With shouldUnregister, fields registered by useField() (React/Vue)
+// are unregistered when their component unmounts
+const autoForm = createForm({
   initialValues: { email: '' },
-  shouldUnregister: true, // Fields removed from DOM are unregistered
+  shouldUnregister: true,
   onSubmit: async (values) => console.log(values)
 })`}
           language="typescript"
@@ -172,7 +178,7 @@ const form = createForm({
         <h2 className="text-2xl font-semibold mb-4">Best Practices</h2>
         <ul className="list-disc list-inside space-y-2 text-muted-foreground">
           <li>Register fields as early as possible in your component lifecycle</li>
-          <li>Always provide the <code className="text-primary">ref</code> callback for focus management to work</li>
+          <li>Pass the <code className="text-primary">ref</code> callback to the element so <code className="text-primary">setFocus()</code> and <code className="text-primary">shouldFocusError</code> can focus it</li>
           <li>Use consistent naming conventions for nested paths</li>
           <li>Unregister fields when they're removed from conditional sections</li>
         </ul>

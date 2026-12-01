@@ -56,14 +56,14 @@ function App() {
             <h3 className="text-xl font-semibold mb-3">Vue</h3>
             <CodeBlock
               code={`<script setup lang="ts">
-import { useForm, useField, provideForm } from '@oxog/formkeeper/vue'
+import { useForm } from '@oxog/formkeeper/vue'
 
+// useForm() also provides the form to useField()/useFieldArray()
+// in this component and its children
 const form = useForm({
   initialValues: { name: '' },
   onSubmit: (values) => console.log(values),
 })
-
-provideForm(form)
 </script>
 
 <template>
@@ -80,18 +80,19 @@ provideForm(form)
             <h3 className="text-xl font-semibold mb-3">Svelte</h3>
             <CodeBlock
               code={`<script lang="ts">
-  import { createFormStore, setFormContext } from '@oxog/formkeeper/svelte'
+  import { createFormStore, fieldStore } from '@oxog/formkeeper/svelte'
 
   const form = createFormStore({
     initialValues: { name: '' },
     onSubmit: (values) => console.log(values),
   })
 
-  setFormContext(form)
+  const name = fieldStore(form.form, 'name', { required: 'Name is required' })
 </script>
 
 <form on:submit|preventDefault={form.handleSubmit}>
-  <YourFields />
+  <input value={$name.value} on:input={name.register().onChange} on:blur={name.register().onBlur} />
+  {#if $name.error}<span>{$name.error}</span>{/if}
 </form>`}
               language="html"
               filename="App.svelte"
@@ -112,11 +113,12 @@ const form = createForm({
 const nameReg = form.register('name', { required: true })
 
 // Bind to DOM
-document.querySelector('#name').addEventListener('input', nameReg.onChange)
-document.querySelector('#name').addEventListener('blur', nameReg.onBlur)
+const nameInput = document.querySelector<HTMLInputElement>('#name')!
+nameInput.addEventListener('input', nameReg.onChange)
+nameInput.addEventListener('blur', nameReg.onBlur)
 
 // Handle submit
-document.querySelector('form').addEventListener('submit', form.handleSubmit)`}
+document.querySelector('form')!.addEventListener('submit', form.handleSubmit)`}
               language="typescript"
               filename="main.ts"
             />
@@ -128,7 +130,7 @@ document.querySelector('form').addEventListener('submit', form.handleSubmit)`}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">TypeScript Support</h2>
         <p className="text-muted-foreground mb-4">
-          FormKeeper is written in TypeScript and provides full type inference:
+          FormKeeper is written in TypeScript. Form values are typed from your type argument (or inferred from <code>initialValues</code>); field paths are plain strings:
         </p>
         <CodeBlock
           code={`interface FormValues {

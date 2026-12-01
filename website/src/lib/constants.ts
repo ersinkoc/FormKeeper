@@ -1,3 +1,5 @@
+import { version } from '../../../package.json'
+
 export const SITE_CONFIG = {
   name: 'FormKeeper',
   description: 'Zero-dependency headless form state manager with micro-kernel plugin architecture',
@@ -6,6 +8,8 @@ export const SITE_CONFIG = {
   npm: 'https://www.npmjs.com/package/@oxog/formkeeper',
   author: 'Ersin KOC',
   package: '@oxog/formkeeper',
+  /** Read from the library's package.json so the site never shows a stale version */
+  version,
 }
 
 export const NAV_ITEMS = [
@@ -18,7 +22,7 @@ export const NAV_ITEMS = [
 export const FEATURES = [
   {
     title: 'Zero Dependencies',
-    description: 'No runtime dependencies. Pure TypeScript implementation under 5KB gzipped.',
+    description: 'No runtime dependencies. Written in TypeScript; the core is about 7.5KB minified and gzipped.',
     icon: 'Package',
   },
   {
@@ -27,8 +31,8 @@ export const FEATURES = [
     icon: 'Puzzle',
   },
   {
-    title: 'Type-Safe',
-    description: 'Full TypeScript support with generics for complete type inference.',
+    title: 'TypeScript',
+    description: 'Written in TypeScript. Form values, onSubmit and getValues() are typed from your initialValues.',
     icon: 'Shield',
   },
   {
@@ -49,16 +53,14 @@ export const FEATURES = [
 ]
 
 export const STATS = [
-  { label: 'Bundle Size', value: '<5KB', description: 'gzipped' },
+  { label: 'Core Size', value: '~7.5KB', description: 'minified + gzipped' },
   { label: 'Dependencies', value: '0', description: 'zero runtime deps' },
-  { label: 'TypeScript', value: '100%', description: 'type coverage' },
+  { label: 'Adapters', value: '3', description: 'React, Vue, Svelte' },
   { label: 'License', value: 'MIT', description: 'open source' },
 ]
 
 export const COMPARISON_DATA = [
-  { feature: 'Bundle Size', formkeeper: '< 5KB', rhf: '~40KB', formik: '~50KB' },
   { feature: 'Dependencies', formkeeper: '0', rhf: '0', formik: '5+' },
-  { feature: 'TypeScript', formkeeper: 'Full', rhf: 'Full', formik: 'Partial' },
   { feature: 'React', formkeeper: true, rhf: true, formik: true },
   { feature: 'Vue', formkeeper: true, rhf: false, formik: false },
   { feature: 'Svelte', formkeeper: true, rhf: false, formik: false },

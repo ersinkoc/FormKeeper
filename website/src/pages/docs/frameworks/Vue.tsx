@@ -32,14 +32,19 @@ export function VueFramework() {
         </p>
         <CodeBlock
           code={`<script setup lang="ts">
-import { useForm, FormProvider } from '@oxog/formkeeper/vue'
+import { useForm } from '@oxog/formkeeper/vue'
 
 interface LoginForm {
   email: string
   password: string
 }
 
-const form = useForm<LoginForm>({
+const {
+  handleSubmit,
+  // Reactive state (refs)
+  values, errors, touched, dirty,
+  isValid, isSubmitting, isSubmitSuccessful, submitCount,
+} = useForm<LoginForm>({
   initialValues: {
     email: '',
     password: '',
@@ -48,17 +53,15 @@ const form = useForm<LoginForm>({
     await login(values)
   },
 })
-
-// Access reactive form state
-const { values, errors, isSubmitting, isValid } = form.formState
+// useForm() provides the form to useField()/useFieldArray()/useWatch()
+// called in this component and in its child components
 </script>
 
 <template>
-  <FormProvider :form="form">
-    <form @submit="form.handleSubmit">
-      <!-- fields -->
-    </form>
-  </FormProvider>
+  <form @submit="handleSubmit">
+    <!-- fields (child components can call useField) -->
+    <button type="submit" :disabled="isSubmitting">Log in</button>
+  </form>
 </template>`}
           language="vue"
         />
@@ -72,12 +75,13 @@ const { values, errors, isSubmitting, isValid } = form.formState
 import { useField } from '@oxog/formkeeper/vue'
 
 const {
-  register,     // () => input bindings
-  value,        // reactive current value
-  error,        // validation error
-  touched,      // has been blurred
-  dirty,        // value changed from initial
-  validating,   // async validation in progress
+  register,     // () => { name, value, ref, onChange, onBlur, onFocus }
+  value,        // ref: current value
+  error,        // ref: validation error
+  touched,      // ref: has been blurred
+  dirty,        // ref: value changed from initial
+  validating,   // ref: async validation in progress
+  setValue,     // (value) => void
 } = useField('email', {
   required: 'Email is required',
   pattern: {
@@ -85,11 +89,13 @@ const {
     message: 'Invalid email',
   },
 })
+
+const field = register()
 </script>
 
 <template>
   <div>
-    <input v-bind="register()" type="email" />
+    <input :value="value" @input="field.onChange" @blur="field.onBlur" type="email" />
     <span v-if="touched && error" class="error">{{ error }}</span>
   </div>
 </template>`}
@@ -105,13 +111,15 @@ const {
 import { useFieldArray } from '@oxog/formkeeper/vue'
 
 const {
-  fields,   // Reactive array with unique IDs
+  fields,   // ref: items with unique IDs
   append,   // Add to end
   prepend,  // Add to start
   insert,   // Insert at index
-  remove,   // Remove by index
+  remove,   // Remove by index (no index: all)
   swap,     // Swap two items
   move,     // Move item
+  update,   // Update item
+  replace,  // Replace all
 } = useFieldArray('items')
 </script>
 
@@ -119,9 +127,9 @@ const {
   <div>
     <div v-for="(field, index) in fields" :key="field.id">
       <ItemField :index="index" />
-      <button @click="remove(index)">Remove</button>
+      <button type="button" @click="remove(index)">Remove</button>
     </div>
-    <button @click="append({ name: '' })">Add Item</button>
+    <button type="button" @click="append({ name: '' })">Add Item</button>
   </div>
 </template>`}
           language="vue"
@@ -133,9 +141,9 @@ const {
         </p>
         <CodeBlock
           code={`<script setup lang="ts">
-import { useWatch } from '@oxog/formkeeper/vue'
+import { useWatch, useFormState } from '@oxog/formkeeper/vue'
 
-// Watch single field (returns reactive ref)
+// Watch single field (returns a computed ref)
 const price = useWatch<number>('price')
 
 // Watch with callback
@@ -143,12 +151,13 @@ useWatch('quantity', (value, prevValue) => {
   console.log('Quantity changed:', prevValue, '->', value)
 })
 
-// Watch all values
-const allValues = useWatch()
+// Whole form state (values, errors, isSubmitting, ...) as a ref
+const state = useFormState()
 </script>
 
 <template>
   <div>Price: $ {{ price }}</div>
+  <pre>{{ state.values }}</pre>
 </template>`}
           language="vue"
         />
@@ -158,13 +167,11 @@ const allValues = useWatch()
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Complete Example</h2>
         <CodeBlock
-          code={`<script setup lang="ts">
-import {
-  useForm,
-  useField,
-  FormProvider,
-  useFormContext
-} from '@oxog/formkeeper/vue'
+          code={`<!-- ContactForm.vue -->
+<script setup lang="ts">
+import { useForm } from '@oxog/formkeeper/vue'
+import NameField from './NameField.vue'
+import SubmitButton from './SubmitButton.vue'
 
 interface ContactForm {
   name: string
@@ -172,6 +179,7 @@ interface ContactForm {
   message: string
 }
 
+// Child components find this form through provide/inject
 const form = useForm<ContactForm>({
   initialValues: {
     name: '',
@@ -186,44 +194,42 @@ const form = useForm<ContactForm>({
 </script>
 
 <template>
-  <FormProvider :form="form">
-    <form @submit="form.handleSubmit" class="space-y-4">
-      <NameField />
-      <EmailField />
-      <MessageField />
-      <SubmitButton />
-    </form>
-  </FormProvider>
+  <form @submit="form.handleSubmit" class="space-y-4">
+    <NameField />
+    <!-- EmailField, MessageField: same pattern as NameField -->
+    <SubmitButton />
+  </form>
 </template>
 
 <!-- NameField.vue -->
 <script setup lang="ts">
 import { useField } from '@oxog/formkeeper/vue'
 
-const { register, error, touched } = useField('name', {
+const { value, error, touched, register } = useField('name', {
   required: 'Name is required',
   minLength: { value: 2, message: 'Min 2 characters' },
 })
+const field = register()
 </script>
 
 <template>
   <div>
     <label>Name</label>
-    <input v-bind="register()" />
+    <input :value="value" @input="field.onChange" @blur="field.onBlur" />
     <span v-if="touched && error" class="error">{{ error }}</span>
   </div>
 </template>
 
 <!-- SubmitButton.vue -->
 <script setup lang="ts">
-import { useFormContext } from '@oxog/formkeeper/vue'
+import { useFormState } from '@oxog/formkeeper/vue'
 
-const { formState } = useFormContext()
+const state = useFormState()
 </script>
 
 <template>
-  <button type="submit" :disabled="formState.isSubmitting">
-    {{ formState.isSubmitting ? 'Sending...' : 'Send Message' }}
+  <button type="submit" :disabled="state.isSubmitting">
+    {{ state.isSubmitting ? 'Sending...' : 'Send Message' }}
   </button>
 </template>`}
           language="vue"

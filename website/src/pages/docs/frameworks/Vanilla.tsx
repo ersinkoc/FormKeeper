@@ -8,8 +8,8 @@ export function VanillaFramework() {
     <div className="max-w-4xl">
       <h1 className="text-4xl font-bold mb-4">Vanilla JavaScript</h1>
       <p className="text-lg text-muted-foreground mb-8">
-        Use FormKeeper without any framework. The core API works directly with
-        the DOM and provides a clean, observable-based interface.
+        Use FormKeeper without any framework: <code>createForm()</code> gives you
+        handlers to attach to DOM elements and events to update your UI.
       </p>
 
       {/* Installation */}
@@ -39,44 +39,34 @@ const form = createForm({
 })
 
 // Get DOM elements
-const formEl = document.getElementById('login-form')
-const emailInput = document.getElementById('email')
-const passwordInput = document.getElementById('password')
-const submitBtn = document.getElementById('submit-btn')
+const formEl = document.getElementById('login-form') as HTMLFormElement
+const emailInput = document.getElementById('email') as HTMLInputElement
+const passwordInput = document.getElementById('password') as HTMLInputElement
+const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement
 
 // Register fields
-const emailField = form.registerField('email', {
+const emailField = form.register('email', {
   required: 'Email is required',
   pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' },
 })
-
-const passwordField = form.registerField('password', {
+const passwordField = form.register('password', {
   required: 'Password is required',
   minLength: { value: 8, message: 'Min 8 characters' },
 })
 
-// Bind to DOM
-emailInput.value = emailField.getValue()
-emailInput.addEventListener('input', (e) => {
-  emailField.setValue(e.target.value)
-})
-emailInput.addEventListener('blur', () => {
-  emailField.setTouched()
-})
+// Bind to DOM: onChange reads event.target.value, onBlur marks the field touched
+emailInput.value = emailField.value
+emailInput.addEventListener('input', emailField.onChange)
+emailInput.addEventListener('blur', emailField.onBlur)
+emailField.ref(emailInput) // lets setFocus()/shouldFocusError focus it
 
-passwordInput.value = passwordField.getValue()
-passwordInput.addEventListener('input', (e) => {
-  passwordField.setValue(e.target.value)
-})
-passwordInput.addEventListener('blur', () => {
-  passwordField.setTouched()
-})
+passwordInput.value = passwordField.value
+passwordInput.addEventListener('input', passwordField.onChange)
+passwordInput.addEventListener('blur', passwordField.onBlur)
+passwordField.ref(passwordInput)
 
-// Handle submit
-formEl.addEventListener('submit', (e) => {
-  e.preventDefault()
-  form.handleSubmit()
-})`}
+// Handle submit (handleSubmit calls preventDefault)
+formEl.addEventListener('submit', form.handleSubmit)`}
           language="typescript"
           filename="login-form.ts"
         />
@@ -90,30 +80,24 @@ formEl.addEventListener('submit', (e) => {
         </p>
 
         <CodeBlock
-          code={`// Subscribe to field changes
-emailField.subscribe((state) => {
-  // Update UI based on state
-  const errorEl = document.getElementById('email-error')
-
-  if (state.touched && state.error) {
-    errorEl.textContent = state.error
+          code={`// Every change of values, errors, touched/dirty flags or submit status
+// emits 'state-change' with the full form state
+form.on('state-change', ({ state }) => {
+  // Field UI
+  const errorEl = document.getElementById('email-error')!
+  const error = form.getError('email')
+  if (form.isTouched('email') && error) {
+    errorEl.textContent = error
     errorEl.style.display = 'block'
     emailInput.classList.add('error')
   } else {
     errorEl.style.display = 'none'
     emailInput.classList.remove('error')
   }
-})
 
-// Subscribe to form state
-form.formState.subscribe((state) => {
+  // Form UI
   submitBtn.disabled = state.isSubmitting
-
-  if (state.isSubmitting) {
-    submitBtn.textContent = 'Submitting...'
-  } else {
-    submitBtn.textContent = 'Submit'
-  }
+  submitBtn.textContent = state.isSubmitting ? 'Submitting...' : 'Submit'
 })
 
 // Watch specific values
@@ -128,45 +112,44 @@ form.watch('email', (value, prevValue) => {
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">Dynamic Arrays</h2>
         <CodeBlock
-          code={`const form = createForm({
+          code={`import { createForm } from '@oxog/formkeeper'
+
+const form = createForm({
   initialValues: {
     items: [{ name: '' }],
   },
   onSubmit: (values) => console.log(values),
 })
 
-const itemsArray = form.registerFieldArray('items')
+const itemsArray = form.useFieldArray('items')
+const container = document.getElementById('items-container')!
 
-// Render initial items
+// Render the current items (itemsArray.fields always holds the current list)
 function renderItems() {
-  const container = document.getElementById('items-container')
   container.replaceChildren() // Clear safely
 
-  itemsArray.getFields().forEach((field, index) => {
+  itemsArray.fields.forEach((field, index) => {
     const div = document.createElement('div')
     div.className = 'item-row'
 
     // Create input element safely
     const input = document.createElement('input')
     input.type = 'text'
-    input.id = 'item-' + index
 
     // Create remove button safely
     const removeBtn = document.createElement('button')
     removeBtn.type = 'button'
     removeBtn.textContent = 'Remove'
-    removeBtn.dataset.index = String(index)
 
     div.appendChild(input)
     div.appendChild(removeBtn)
     container.appendChild(div)
 
     // Bind input
-    const fieldState = form.registerField('items.' + index + '.name')
-    input.value = fieldState.getValue()
-    input.addEventListener('input', (e) => {
-      fieldState.setValue(e.target.value)
-    })
+    const registration = form.register(\`items.\${index}.name\`, { required: 'Name is required' })
+    input.value = registration.value
+    input.addEventListener('input', registration.onChange)
+    input.addEventListener('blur', registration.onBlur)
 
     // Bind remove button
     removeBtn.addEventListener('click', () => {
@@ -177,7 +160,7 @@ function renderItems() {
 }
 
 // Add item button
-document.getElementById('add-item').addEventListener('click', () => {
+document.getElementById('add-item')!.addEventListener('click', () => {
   itemsArray.append({ name: '' })
   renderItems()
 })
@@ -219,7 +202,7 @@ renderItems()`}
 
         <CodeBlock
           code={`// contact-form.ts
-import { createForm } from '@oxog/formkeeper'
+import { createForm, type ValidationRules } from '@oxog/formkeeper'
 
 const form = createForm({
   initialValues: {
@@ -238,26 +221,23 @@ const form = createForm({
   },
 })
 
-// Helper to bind field
-function bindField(name, validation) {
-  const input = document.getElementById(name)
-  const errorEl = document.getElementById(name + '-error')
-  const field = form.registerField(name, validation)
+// Helper to bind a field to its input and error element
+function bindField(name: 'name' | 'email' | 'message', rules: ValidationRules) {
+  const input = document.getElementById(name) as HTMLInputElement | HTMLTextAreaElement
+  const errorEl = document.getElementById(name + '-error')!
+  const field = form.register(name, rules)
 
-  input.value = field.getValue()
+  input.value = field.value
+  input.addEventListener('input', field.onChange)
+  input.addEventListener('blur', field.onBlur)
+  field.ref(input)
 
-  input.addEventListener('input', (e) => {
-    field.setValue(e.target.value)
-  })
-
-  input.addEventListener('blur', () => {
-    field.setTouched()
-  })
-
-  field.subscribe((state) => {
-    if (state.touched && state.error) {
+  form.on('state-change', () => {
+    const error = form.getError(name)
+    if (input.value !== form.getValues(name)) input.value = form.getValues(name) // e.g. after reset()
+    if (form.isTouched(name) && error) {
       input.classList.add('error')
-      errorEl.textContent = state.error
+      errorEl.textContent = error
       errorEl.classList.remove('hidden')
     } else {
       input.classList.remove('error')
@@ -271,28 +251,22 @@ bindField('name', {
   required: 'Name is required',
   minLength: { value: 2, message: 'Min 2 characters' },
 })
-
 bindField('email', {
   required: 'Email is required',
   pattern: { value: /^\\S+@\\S+$/, message: 'Invalid email' },
 })
-
 bindField('message', {
   required: 'Message is required',
   minLength: { value: 10, message: 'Min 10 characters' },
 })
 
-// Bind form submit
-const formEl = document.getElementById('contact-form')
-const submitBtn = document.getElementById('submit-btn')
-
-formEl.addEventListener('submit', (e) => {
-  e.preventDefault()
-  form.handleSubmit()
-})
+// Bind form submit (handleSubmit calls preventDefault)
+const formEl = document.getElementById('contact-form') as HTMLFormElement
+const submitBtn = document.getElementById('submit-btn') as HTMLButtonElement
+formEl.addEventListener('submit', form.handleSubmit)
 
 // Update button state
-form.formState.subscribe((state) => {
+form.on('state-change', ({ state }) => {
   submitBtn.disabled = state.isSubmitting
   submitBtn.textContent = state.isSubmitting
     ? 'Sending...'

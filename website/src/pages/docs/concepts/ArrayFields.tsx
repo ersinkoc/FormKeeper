@@ -32,7 +32,7 @@ function ShoppingList() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <ItemsList />
         <button type="submit">Save</button>
       </form>
@@ -78,7 +78,7 @@ function ItemsList() {
         <CodeBlock
           code={`const {
   // Array of items with unique IDs for React keys
-  fields,      // { id: string, ...itemData }[]
+  fields,      // { id: string, ...itemData }[] (primitive items: { id, value })
 
   // Add items
   append,      // (value, options?) => void - Add to end
@@ -86,7 +86,7 @@ function ItemsList() {
   insert,      // (index, value, options?) => void - Insert at position
 
   // Remove items
-  remove,      // (index | index[]) => void - Remove by index
+  remove,      // (index? | index[]) => void - Remove by index (no index: remove all)
 
   // Reorder items
   swap,        // (indexA, indexB) => void - Swap two items
@@ -149,7 +149,9 @@ function ItemsList() {
         </p>
 
         <CodeBlock
-          code={`// Focus the first field of the new item
+          code={`const { append, insert, remove, swap, move, replace } = useFieldArray('items')
+
+// Focus the first field of the new item
 append({ name: '', quantity: 1 }, { shouldFocus: true })
 
 // Insert at specific position
@@ -178,7 +180,7 @@ replace([
         <h2 className="text-2xl font-semibold mb-4">Complete Example</h2>
         <CodeBlock
           code={`import { useForm, useField, useFieldArray, FormProvider } from '@oxog/formkeeper/react'
-import { Plus, Trash2, GripVertical } from 'lucide-react'
+import { Plus, Trash2, ArrowUp } from 'lucide-react'
 
 interface Todo {
   text: string
@@ -203,7 +205,7 @@ export function TodoList() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="space-y-4">
         <TitleField />
         <TodoItems />
 
@@ -239,8 +241,13 @@ function TodoItems() {
     <div className="space-y-2">
       {fields.map((field, index) => (
         <div key={field.id} className="flex items-center gap-2">
-          <button type="button" className="cursor-grab">
-            <GripVertical className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={() => swap(index, index - 1)}
+            disabled={index === 0}
+            aria-label="Move up"
+          >
+            <ArrowUp className="w-4 h-4" />
           </button>
 
           <TodoItem index={index} />

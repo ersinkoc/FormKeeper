@@ -7,7 +7,7 @@ import { LiveSchemaValidation } from '@/components/examples'
 
 const schemaValidationCode = `import { z } from 'zod'
 import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
-import { createSchemaPlugin } from '@oxog/formkeeper/plugins/schema'
+import { createSchemaPlugin, zodAdapter } from '@oxog/formkeeper/plugins'
 
 // Define schema with Zod
 const userSchema = z.object({
@@ -29,9 +29,8 @@ export function SchemaValidationForm() {
     },
     plugins: [
       createSchemaPlugin({
-        schema: userSchema,
-        // Options: 'zod' | 'yup' | 'joi'
-        adapter: 'zod',
+        // Also available: yupAdapter(schema), joiAdapter(schema)
+        validator: zodAdapter(userSchema),
       }),
     ],
     onSubmit: async (values) => {
@@ -42,7 +41,7 @@ export function SchemaValidationForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-md mx-auto p-6 space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-md mx-auto p-6 space-y-4">
         <h2 className="text-2xl font-bold">User Profile</h2>
 
         <NameField />
@@ -115,7 +114,7 @@ export function SchemaValidationExample() {
 
         <h1 className="text-4xl font-bold mb-4">Zod Schema Validation</h1>
         <p className="text-lg text-muted-foreground">
-          Form validation using Zod schemas with the SchemaPlugin for type-safe validation.
+          Form validation using a Zod schema with the Schema plugin; the form values type is inferred from the schema.
         </p>
       </div>
 
@@ -129,6 +128,10 @@ export function SchemaValidationExample() {
             <LiveSchemaValidation />
           </div>
         </BrowserWindow>
+        <p className="text-sm text-muted-foreground mt-2">
+          The live preview expresses similar rules with built-in field rules (this site does not bundle Zod);
+          the source code below shows the Schema plugin version.
+        </p>
       </section>
 
       <section className="mb-12">

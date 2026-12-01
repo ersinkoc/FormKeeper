@@ -55,7 +55,7 @@ function App() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         {/* fields */}
       </form>
     </FormProvider>
@@ -73,7 +73,7 @@ function App() {
 
 function EmailField() {
   const {
-    register,     // () => input props
+    register,     // () => input props (name, value, ref, onChange, onBlur, onFocus)
     value,        // current value
     error,        // validation error
     touched,      // has been blurred
@@ -114,7 +114,7 @@ function ItemsList() {
     append,   // Add to end
     prepend,  // Add to start
     insert,   // Insert at index
-    remove,   // Remove by index
+    remove,   // Remove by index (no index: all)
     swap,     // Swap two items
     move,     // Move item
     update,   // Update item
@@ -126,10 +126,10 @@ function ItemsList() {
       {fields.map((field, index) => (
         <div key={field.id}>
           <ItemField index={index} />
-          <button onClick={() => remove(index)}>Remove</button>
+          <button type="button" onClick={() => remove(index)}>Remove</button>
         </div>
       ))}
-      <button onClick={() => append({ name: '' })}>Add</button>
+      <button type="button" onClick={() => append({ name: '' })}>Add</button>
     </div>
   )
 }`}
@@ -160,22 +160,30 @@ function PriceDisplay() {
           language="tsx"
         />
 
-        <h3 className="text-xl font-semibold mb-3 mt-8">useFormContext</h3>
+        <h3 className="text-xl font-semibold mb-3 mt-8">useFormState &amp; useFormContext</h3>
         <p className="text-muted-foreground mb-4">
-          Access form from nested components:
+          Read form state or the form instance from nested components:
         </p>
         <CodeBlock
-          code={`import { useFormContext } from '@oxog/formkeeper/react'
+          code={`import { useFormContext, useFormState } from '@oxog/formkeeper/react'
 
+// useFormState() subscribes to the form state of the form in context
 function SubmitButton() {
-  const form = useFormContext()
+  const { isSubmitting } = useFormState({ select: ['isSubmitting'] })
 
   return (
-    <button
-      type="submit"
-      disabled={form.formState.isSubmitting}
-    >
-      {form.formState.isSubmitting ? 'Saving...' : 'Submit'}
+    <button type="submit" disabled={isSubmitting}>
+      {isSubmitting ? 'Saving...' : 'Submit'}
+    </button>
+  )
+}
+
+// useFormContext() returns the form instance (methods, no re-renders)
+function ResetButton() {
+  const form = useFormContext()
+  return (
+    <button type="button" onClick={() => form.reset()}>
+      Reset
     </button>
   )
 }`}
@@ -224,8 +232,8 @@ function DateField() {
           code={`import {
   useForm,
   useField,
+  useFormState,
   FormProvider,
-  useFormContext
 } from '@oxog/formkeeper/react'
 
 interface ContactForm {
@@ -249,7 +257,7 @@ export function ContactPage() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="space-y-4">
         <NameField />
         <EmailField />
         <MessageField />
@@ -305,11 +313,11 @@ function MessageField() {
 }
 
 function SubmitButton() {
-  const { formState } = useFormContext()
+  const { isSubmitting } = useFormState({ select: ['isSubmitting'] })
 
   return (
-    <button type="submit" disabled={formState.isSubmitting}>
-      {formState.isSubmitting ? 'Sending...' : 'Send Message'}
+    <button type="submit" disabled={isSubmitting}>
+      {isSubmitting ? 'Sending...' : 'Send Message'}
     </button>
   )
 }`}

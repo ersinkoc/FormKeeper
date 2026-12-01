@@ -44,93 +44,74 @@ function EmailField() {
 
       <h2>Debounced Validation</h2>
       <p>
-        Prevent excessive API calls during typing:
+        FormKeeper does not debounce validators. To limit API calls while the user
+        types, wait inside the validator and use the <code>AbortSignal</code> it receives:
       </p>
 
       <CodeBlock language="typescript">{`import { createForm } from '@oxog/formkeeper'
 
-// Method 1: Use delayError option
 const form = createForm({
   initialValues: { username: '' },
-  delayError: 500, // Wait 500ms before validating
+  mode: 'onChange',
   onSubmit: async (values) => console.log(values)
 })
 
-// Method 2: Debounce in validation function
-function debounce<T extends (...args: any[]) => Promise<any>>(
-  fn: T,
-  delay: number
-): T {
-  let timeoutId: NodeJS.Timeout
-
-  return ((...args: Parameters<T>) => {
-    return new Promise((resolve) => {
-      clearTimeout(timeoutId)
-      timeoutId = setTimeout(async () => {
-        resolve(await fn(...args))
-      }, delay)
+// Resolves true after ms, or false as soon as the signal is aborted
+function settle(ms: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(true), ms)
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer)
+      resolve(false)
     })
-  }) as T
+  })
 }
 
-const checkUsername = debounce(async (username: string) => {
-  const response = await fetch(\`/api/check-username?q=\${username}\`)
-  return response.json()
-}, 300)
-
 form.register('username', {
-  validate: async (value) => {
+  // The signal is aborted when a newer validation of this field starts
+  // (e.g. the next keystroke), so only the last value reaches the API
+  validate: async (value, formValues, signal) => {
     if (!value || value.length < 3) return true
+    if (!(await settle(300, signal))) return true // superseded: result is ignored
 
-    const { available } = await checkUsername(value)
-    return available || 'Username taken'
+    try {
+      const response = await fetch(\`/api/check-username?q=\${encodeURIComponent(value)}\`, { signal })
+      const { available } = await response.json()
+      return available || 'Username taken'
+    } catch (error) {
+      if (signal?.aborted) return true // aborted request: the newer run decides
+      throw error // becomes the field error and an 'error' event
+    }
   }
 })`}</CodeBlock>
 
-      <h2>Abort Previous Validation</h2>
-      <CodeBlock language="typescript">{`function createAbortableValidator(
-  validateFn: (value: string, signal: AbortSignal) => Promise<string | true>
-) {
-  let abortController: AbortController | null = null
-
-  return async (value: string) => {
-    // Abort previous validation
-    if (abortController) {
-      abortController.abort()
-    }
-
-    // Create new abort controller
-    abortController = new AbortController()
-
+      <h2>Aborting Previous Requests</h2>
+      <CodeBlock language="typescript">{`// FormKeeper aborts the previous run itself: pass the signal to fetch()
+form.register('email', {
+  validate: async (email, formValues, signal) => {
     try {
-      return await validateFn(value, abortController.signal)
+      const response = await fetch(
+        \`/api/check-email?email=\${encodeURIComponent(email)}\`,
+        { signal }
+      )
+      const { available } = await response.json()
+      return available || 'Email already registered'
     } catch (error) {
-      if (error.name === 'AbortError') {
-        return true // Ignore aborted validations
-      }
+      if (signal?.aborted) return true // ignored: a newer validation is running
       throw error
     }
   }
-}
-
-// Usage
-const validateEmail = createAbortableValidator(async (email, signal) => {
-  const response = await fetch(\`/api/check-email?email=\${email}\`, { signal })
-  const { available } = await response.json()
-  return available || 'Email already registered'
-})
-
-form.register('email', { validate: validateEmail })`}</CodeBlock>
+})`}</CodeBlock>
 
       <h2>Multiple Async Validators</h2>
       <CodeBlock language="tsx">{`function UsernameField() {
   const { register, error, touched, validating } = useField('username', {
     validate: {
-      // Sync validators run first
+      // Validators run in this order; the first error wins
       minLength: (value) => value.length >= 3 || 'Min 3 characters',
       pattern: (value) => /^[a-z0-9_]+$/i.test(value) || 'Letters, numbers, underscore only',
 
-      // Async validators
+      // Async validators (the field's validating flag is true meanwhile)
       available: async (value) => {
         if (value.length < 3) return true // Skip if too short
 
@@ -158,7 +139,11 @@ form.register('email', { validate: validateEmail })`}</CodeBlock>
 }`}</CodeBlock>
 
       <h2>Validation Status Indicator</h2>
-      <CodeBlock language="tsx">{`function FieldWithStatus({ name, label, rules }) {
+      <CodeBlock language="tsx">{`function FieldWithStatus({ name, label, rules }: {
+  name: string
+  label: string
+  rules?: ValidationRules
+}) {
   const field = useField(name, rules)
 
   const getStatusIcon = () => {
@@ -183,27 +168,19 @@ form.register('email', { validate: validateEmail })`}</CodeBlock>
 }`}</CodeBlock>
 
       <h2>Validation with Loading State</h2>
-      <CodeBlock language="tsx">{`function AsyncFormField({ name, validateAsync }) {
-  const [isValidating, setIsValidating] = useState(false)
-
+      <CodeBlock language="tsx">{`function AsyncFormField({ name, validateAsync }: {
+  name: string
+  validateAsync: (value: string) => Promise<string | true>
+}) {
+  // useField exposes the validating flag of the field
   const field = useField(name, {
-    validate: async (value) => {
-      setIsValidating(true)
-      try {
-        return await validateAsync(value)
-      } finally {
-        setIsValidating(false)
-      }
-    }
+    validate: (value) => validateAsync(value)
   })
 
   return (
     <div className="form-group">
-      <input
-        {...field.register()}
-        disabled={isValidating}
-      />
-      {isValidating && <LoadingSpinner />}
+      <input {...field.register()} aria-busy={field.validating} />
+      {field.validating && <LoadingSpinner />}
       {field.error && <ErrorMessage>{field.error}</ErrorMessage>}
     </div>
   )
@@ -214,19 +191,19 @@ form.register('email', { validate: validateEmail })`}</CodeBlock>
   const form = useForm({
     initialValues: { email: '', password: '' },
     onSubmit: async (values) => {
+      form.clearError('root')
       try {
         await api.register(values)
-      } catch (error) {
+      } catch (error: any) {
         // Handle server validation errors
         if (error.response?.status === 400) {
           const { errors } = error.response.data
-
           // Set errors from server
           Object.entries(errors).forEach(([field, message]) => {
             form.setError(field, message as string)
           })
         } else {
-          // Generic error
+          // Generic error (manual errors do not block the next submit)
           form.setError('root', 'Registration failed. Please try again.')
         }
       }
@@ -237,14 +214,12 @@ form.register('email', { validate: validateEmail })`}</CodeBlock>
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         {rootError && (
           <div className="error-banner">{rootError}</div>
         )}
-
         <EmailField />
         <PasswordField />
-
         <button type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? 'Registering...' : 'Register'}
         </button>

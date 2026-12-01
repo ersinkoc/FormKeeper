@@ -16,7 +16,7 @@ function MyForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit}>
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }}>
         <EmailField />
         <button type="submit">Submit</button>
       </form>
@@ -28,7 +28,7 @@ const features = [
   {
     icon: Package,
     title: 'Zero Dependencies',
-    description: 'No runtime dependencies. Pure TypeScript under 5KB.',
+    description: 'No runtime dependencies. ~7.5KB core (min+gzip).',
     href: '/docs/installation',
   },
   {
@@ -39,8 +39,8 @@ const features = [
   },
   {
     icon: Shield,
-    title: 'Type-Safe',
-    description: 'Full TypeScript with inference support.',
+    title: 'TypeScript',
+    description: 'Typed values, options and plugin APIs.',
     href: '/docs/api/types',
   },
   {
@@ -69,8 +69,8 @@ export function DocsIndex() {
       <div className="mb-8">
         <h1 className="text-4xl font-bold mb-4">Documentation</h1>
         <p className="text-lg text-muted-foreground">
-          Learn how to use FormKeeper to build type-safe, performant forms with
-          minimal boilerplate.
+          Learn how to use FormKeeper to build forms in React, Vue, Svelte or plain
+          TypeScript with minimal boilerplate.
         </p>
       </div>
 

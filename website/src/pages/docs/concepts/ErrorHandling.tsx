@@ -18,7 +18,6 @@ export default function ErrorHandling() {
           <li>Custom validation functions (sync and async)</li>
           <li>Form-level validation</li>
           <li>Manual error setting</li>
-          <li>Error display timing control</li>
         </ul>
       </section>
 
@@ -31,17 +30,17 @@ export default function ErrorHandling() {
         <CodeBlock
           code={`const form = createForm({
   initialValues: { email: '' },
-  mode: 'onBlur',        // Validate on blur (default)
-  reValidateMode: 'onChange', // Re-validate on change after first error
+  mode: 'onBlur',             // Validate on blur (default: 'onSubmit')
+  reValidateMode: 'onChange', // Mode used after the first submit
   onSubmit: async (values) => console.log(values)
 })
 
 // Available modes:
-// - 'onSubmit': Only validate on form submission
+// - 'onSubmit': Only validate on form submission (default)
 // - 'onBlur': Validate when field loses focus
 // - 'onChange': Validate on every change
-// - 'onTouched': Validate on blur, then on every change
-// - 'all': Validate on all events`}
+// - 'onTouched': Validate on blur, then on every change once touched
+// - 'all': Validate on every change and blur`}
           language="typescript"
         />
       </section>
@@ -102,18 +101,18 @@ form.register('username', {
 
         <CodeBlock
           code={`form.register('username', {
-  validate: async (value) => {
-    // Check if username is available
-    const response = await fetch(\`/api/check-username?q=\${value}\`)
+  // signal is aborted when a newer validation of this field starts
+  validate: async (value, formValues, signal) => {
+    const response = await fetch(\`/api/check-username?q=\${encodeURIComponent(value)}\`, { signal })
     const { available } = await response.json()
     return available || 'Username already taken'
   }
 })
 
-// Check if field is currently validating
-if (form.isFieldValidating('username')) {
-  showLoadingSpinner()
-}`}
+// Show a spinner while the field is validating
+form.on('state-change', () => {
+  showLoadingSpinner(form.isFieldValidating('username'))
+})`}
           language="typescript"
         />
       </section>
@@ -138,13 +137,13 @@ if (form.isFieldValidating('username')) {
         <CodeBlock
           code={`const form = createForm({
   initialValues: { start: '', end: '' },
+  // Return nested ({ end: 'msg' }) or flat ({ 'user.email': 'msg' }) errors;
+  // an empty object or undefined means valid
   validate: (values) => {
-    const errors = {}
-
+    const errors: Record<string, string> = {}
     if (new Date(values.start) > new Date(values.end)) {
       errors.end = 'End date must be after start date'
     }
-
     return errors
   },
   onSubmit: async (values) => console.log(values)
@@ -173,7 +172,9 @@ form.clearErrors()`}
         <h2 className="text-2xl font-semibold mb-4">Displaying Errors in React</h2>
 
         <CodeBlock
-          code={`function EmailField() {
+          code={`import { useField, useFormState } from '@oxog/formkeeper/react'
+
+function EmailField() {
   const { register, error, touched } = useField('email', {
     required: 'Email is required'
   })
@@ -192,6 +193,17 @@ form.clearErrors()`}
   )
 }
 
+// Errors are nested like the values: flatten them for a summary
+function flattenErrors(errors: object, prefix = ''): [string, string][] {
+  return Object.entries(errors).flatMap(([key, value]): [string, string][] =>
+    typeof value === 'string'
+      ? [[prefix + key, value]]
+      : value && typeof value === 'object'
+        ? flattenErrors(value, prefix + key + '.')
+        : []
+  )
+}
+
 // Error summary component
 function ErrorSummary() {
   const { errors, submitCount } = useFormState({
@@ -200,8 +212,7 @@ function ErrorSummary() {
 
   if (submitCount === 0) return null
 
-  const errorList = Object.entries(errors).filter(([_, error]) => error)
-
+  const errorList = flattenErrors(errors)
   if (errorList.length === 0) return null
 
   return (
@@ -224,39 +235,25 @@ function ErrorSummary() {
         <h2 className="text-2xl font-semibold mb-4">Error Focus Management</h2>
 
         <CodeBlock
-          code={`const form = createForm({
+          code={`import { createForm } from '@oxog/formkeeper'
+import { createFocusManagerPlugin } from '@oxog/formkeeper/plugins'
+
+const form = createForm({
   initialValues: { email: '', password: '' },
-  shouldFocusError: true, // Focus first error on submit
+  shouldFocusError: true, // Focus first error on submit (default: false)
   onSubmit: async (values) => console.log(values)
 })
 
 // Or use the focus manager plugin for more control
-import { createFocusManagerPlugin } from '@oxog/formkeeper/plugins'
-
-const form = createForm({
+const managedForm = createForm({
+  initialValues: { email: '', password: '' },
   plugins: [
     createFocusManagerPlugin({
-      focusFirstError: true,
-      scrollToError: true,
-      scrollOffset: 100
+      focusOnError: true,      // default: true
+      scrollToField: true,     // default: true
+      scrollBlock: 'center'    // default: 'center'
     })
   ],
-  // ...
-})`}
-          language="typescript"
-        />
-      </section>
-
-      <section className="mb-12">
-        <h2 className="text-2xl font-semibold mb-4">Delayed Error Display</h2>
-        <p className="text-muted-foreground mb-4">
-          Prevent errors from flashing during typing:
-        </p>
-
-        <CodeBlock
-          code={`const form = createForm({
-  initialValues: { email: '' },
-  delayError: 500, // Wait 500ms before showing errors
   onSubmit: async (values) => console.log(values)
 })`}
           language="typescript"
@@ -272,12 +269,13 @@ const form = createForm({
   onSubmit: async (values) => {
     try {
       await api.login(values)
-    } catch (error) {
+    } catch (error: any) {
       if (error.field) {
         // Set field-specific error
         form.setError(error.field, error.message)
       } else {
-        // Set form-level error
+        // Set a form-level error; manual errors stay until you clear them
+        // (form.clearError('root')) and do not block the next submit
         form.setError('root', error.message)
       }
     }
@@ -292,7 +290,7 @@ const form = createForm({
         <ul className="list-disc list-inside space-y-2 text-muted-foreground">
           <li>Show errors only after user interaction (touched state)</li>
           <li>Provide clear, actionable error messages</li>
-          <li>Use <code className="text-primary">delayError</code> to prevent errors during typing</li>
+          <li>Use <code className="text-primary">mode: 'onTouched'</code> or <code className="text-primary">'onBlur'</code> so errors do not appear while the user is still typing</li>
           <li>Focus the first error field on submit for accessibility</li>
           <li>Consider showing an error summary for long forms</li>
           <li>Handle both client-side and server-side validation errors</li>

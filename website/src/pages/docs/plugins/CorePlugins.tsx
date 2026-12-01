@@ -51,7 +51,7 @@ export default function CorePlugins() {
       />
 
       <CodeBlock language="typescript">{`// Access via form instance
-const form = createForm({ /* ... */ })
+const form = createForm({ initialValues: { email: '' }, onSubmit: () => {} })
 
 // Register returns props for input binding
 const emailProps = form.register('email', {
@@ -70,6 +70,7 @@ form.getPlugin('field-registry')?.isRegistered('email') // true`}</CodeBlock>
       <PropsTable
         props={[
           { name: 'getValues(name?)', type: 'TValues | any', description: 'Get all or specific value' },
+          { name: 'getValue(name)', type: 'any', description: 'Get one value' },
           { name: 'setValue(name, value, options?)', type: 'void', description: 'Set a field value' },
           { name: 'setValues(values, options?)', type: 'void', description: 'Set multiple values' },
           { name: 'getTouched()', type: 'TouchedFields', description: 'Get touched state' },
@@ -77,7 +78,8 @@ form.getPlugin('field-registry')?.isRegistered('email') // true`}</CodeBlock>
           { name: 'setTouched(name, touched?)', type: 'void', description: 'Set touched state' },
           { name: 'getDirty()', type: 'DirtyFields', description: 'Get dirty state' },
           { name: 'isDirty(name?)', type: 'boolean', description: 'Check if field/form is dirty' },
-          { name: 'getDefaultValues()', type: 'TValues', description: 'Get initial values' },
+          { name: 'getDefaultValues()', type: 'TValues', description: 'Get the default (initial) values' },
+          { name: 'setDefaultValues(values)', type: 'void', description: 'Replace the default values' },
           { name: 'reset(values?, options?)', type: 'void', description: 'Reset form' },
           { name: 'resetField(name, options?)', type: 'void', description: 'Reset specific field' },
         ]}
@@ -118,6 +120,7 @@ form.reset({ email: 'new@email.com' }) // Reset with new values`}</CodeBlock>
           { name: 'isValid()', type: 'boolean', description: 'Check if form is valid' },
           { name: 'isValidating()', type: 'boolean', description: 'Check if validating' },
           { name: 'isFieldValidating(name)', type: 'boolean', description: 'Check if field is validating' },
+          { name: 'addFormValidator(fn)', type: 'Unsubscribe', description: 'Add a form-level validator (used by the schema plugin)' },
         ]}
       />
 
@@ -144,20 +147,12 @@ form.isFieldValidating('email')`}</CodeBlock>
       <h3>API</h3>
       <PropsTable
         props={[
-          { name: 'useFieldArray(name)', type: 'FieldArrayReturn', description: 'Get array field helpers' },
-          { name: 'append(name, value)', type: 'void', description: 'Add to end' },
-          { name: 'prepend(name, value)', type: 'void', description: 'Add to beginning' },
-          { name: 'insert(name, index, value)', type: 'void', description: 'Insert at index' },
-          { name: 'remove(name, index)', type: 'void', description: 'Remove at index' },
-          { name: 'swap(name, indexA, indexB)', type: 'void', description: 'Swap two items' },
-          { name: 'move(name, from, to)', type: 'void', description: 'Move item' },
-          { name: 'update(name, index, value)', type: 'void', description: 'Update at index' },
-          { name: 'replace(name, values)', type: 'void', description: 'Replace entire array' },
+          { name: 'useFieldArray(name)', type: 'FieldArrayReturn', description: 'Get the helpers of an array field: fields, append, prepend, insert, remove, swap, move, update, replace' },
         ]}
       />
 
       <CodeBlock language="typescript">{`// Use field array
-const { fields, append, remove, move } = form.useFieldArray('items')
+const { fields, append, remove, move, swap } = form.useFieldArray('items')
 
 // Add items
 append({ name: '', price: 0 })
@@ -182,11 +177,12 @@ swap(0, 1) // Swap first two items`}</CodeBlock>
           { name: 'isSubmitting()', type: 'boolean', description: 'Check if submitting' },
           { name: 'isSubmitSuccessful()', type: 'boolean', description: 'Check if last submit succeeded' },
           { name: 'getSubmitCount()', type: 'number', description: 'Get number of submit attempts' },
+          { name: 'setSubmitting(submitting)', type: 'void', description: 'Set the submitting flag' },
         ]}
       />
 
-      <CodeBlock language="typescript">{`// Use with form element
-<form onSubmit={form.handleSubmit}>
+      <CodeBlock language="typescript">{`// Attach to a form element (handleSubmit calls e.preventDefault())
+document.querySelector('form')!.addEventListener('submit', form.handleSubmit)
 
 // Or programmatically
 await form.submit()
@@ -198,20 +194,22 @@ form.getSubmitCount()`}</CodeBlock>
 
       <h2>Plugin Lifecycle</h2>
       <p>
-        Core plugins are installed automatically in this order:
+        Core plugins are installed automatically in this order, before any plugin
+        passed in <code>options.plugins</code> (so your plugins can look up the core APIs
+        in <code>install()</code>):
       </p>
       <ol>
-        <li><code>field-registry</code> - Foundation for field management</li>
-        <li><code>state-manager</code> - Depends on field-registry</li>
-        <li><code>validation-engine</code> - Depends on state-manager</li>
-        <li><code>array-fields</code> - Depends on state-manager</li>
-        <li><code>submit-handler</code> - Depends on all above</li>
+        <li><code>field-registry</code></li>
+        <li><code>state-manager</code></li>
+        <li><code>validation-engine</code></li>
+        <li><code>array-fields</code></li>
+        <li><code>submit-handler</code></li>
       </ol>
 
       <h2>Accessing Plugin APIs</h2>
-      <CodeBlock language="typescript">{`const form = createForm({ /* ... */ })
+      <CodeBlock language="typescript">{`const form = createForm({ initialValues: { email: '' }, onSubmit: () => {} })
 
-// Get specific plugin
+// Get specific plugin API (typed as any unless you pass a type argument)
 const stateManager = form.getPlugin('state-manager')
 const validationEngine = form.getPlugin('validation-engine')
 

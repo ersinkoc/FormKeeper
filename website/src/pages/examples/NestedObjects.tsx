@@ -45,7 +45,7 @@ export function NestedObjectsForm() {
 
   return (
     <FormProvider form={form}>
-      <form onSubmit={form.handleSubmit} className="max-w-lg mx-auto p-6 space-y-8">
+      <form onSubmit={(e) => { e.preventDefault(); form.handleSubmit() }} className="max-w-lg mx-auto p-6 space-y-8">
         <h2 className="text-2xl font-bold">Edit Profile</h2>
 
         <PersonalSection />
@@ -129,17 +129,17 @@ function PreferencesSection() {
       <h3 className="text-lg font-semibold mb-4">Preferences</h3>
       <div className="space-y-3">
         <label className="flex items-center gap-2">
-          <input {...newsletter.register()} type="checkbox" />
+          <input {...newsletter.register()} type="checkbox" checked={!!newsletter.value} />
           <span>Subscribe to newsletter</span>
         </label>
         <div className="ml-6 space-y-2">
           <p className="text-sm font-medium">Notifications</p>
           <label className="flex items-center gap-2">
-            <input {...emailNotif.register()} type="checkbox" />
+            <input {...emailNotif.register()} type="checkbox" checked={!!emailNotif.value} />
             <span className="text-sm">Email notifications</span>
           </label>
           <label className="flex items-center gap-2">
-            <input {...smsNotif.register()} type="checkbox" />
+            <input {...smsNotif.register()} type="checkbox" checked={!!smsNotif.value} />
             <span className="text-sm">SMS notifications</span>
           </label>
         </div>
@@ -200,7 +200,7 @@ export function NestedObjectsExample() {
           </li>
           <li className="flex gap-3">
             <div className="w-2 h-2 rounded-full bg-primary mt-2" />
-            <div><strong>Type safety</strong> - Full TypeScript inference for nested paths</div>
+            <div><strong>Typed values</strong> - initialValues and onSubmit values follow your interface (paths themselves are plain strings)</div>
           </li>
         </ul>
       </section>

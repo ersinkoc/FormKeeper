@@ -57,7 +57,7 @@ export function Validation() {
 
         <CodeBlock
           code={`// Single custom validator
-const { register } = useField('password', {
+const password = useField('password', {
   validate: (value) => {
     if (value.length < 8) return 'Min 8 characters'
     if (!/[A-Z]/.test(value)) return 'Need uppercase letter'
@@ -66,8 +66,8 @@ const { register } = useField('password', {
   },
 })
 
-// Multiple named validators
-const { register } = useField('username', {
+// Multiple named validators (run in order, first error wins)
+const username = useField('username', {
   validate: {
     notEmpty: (value) => value.length > 0 || 'Required',
     noSpaces: (value) => !/\\s/.test(value) || 'No spaces allowed',
@@ -87,33 +87,43 @@ const { register } = useField('username', {
         </p>
 
         <CodeBlock
-          code={`const { register, validating } = useField('username', {
-  validate: async (value) => {
-    // Check if username is available
-    const response = await fetch(\`/api/check-username?u=\${value}\`)
-    const { available } = await response.json()
+          code={`function UsernameField() {
+  const { register, error, validating } = useField('username', {
+    // The third argument is an AbortSignal: it is aborted when a newer
+    // validation of this field starts
+    validate: async (value, formValues, signal) => {
+      const response = await fetch(
+        \`/api/check-username?u=\${encodeURIComponent(value)}\`,
+        { signal }
+      )
+      const { available } = await response.json()
+      return available || 'Username is already taken'
+    },
+  })
 
-    if (!available) {
-      return 'Username is already taken'
-    }
-    return true
-  },
-})
-
-// Show loading state
-{validating && <span>Checking availability...</span>}`}
-          language="typescript"
-          filename="async-validation.ts"
+  return (
+    <div>
+      <input {...register()} />
+      {validating && <span>Checking availability...</span>}
+      {error && <span>{error}</span>}
+    </div>
+  )
+}`}
+          language="tsx"
+          filename="UsernameField.tsx"
         />
 
         <Card className="mt-4 border-yellow-500/20 bg-yellow-500/5">
           <CardContent className="flex gap-4 pt-6">
             <AlertTriangle className="w-5 h-5 text-yellow-500 shrink-0 mt-0.5" />
             <div>
-              <h4 className="font-semibold mb-1">Debouncing Async Validation</h4>
+              <h4 className="font-semibold mb-1">Async validators are not debounced</h4>
               <p className="text-sm text-muted-foreground">
-                FormKeeper automatically debounces async validators to prevent
-                excessive API calls. Previous pending validations are cancelled.
+                FormKeeper does not debounce validators. When a newer validation of the
+                same field starts, the previous run's <code>AbortSignal</code> is aborted and
+                its result is ignored, so a slow response can never overwrite a newer one.
+                To limit API calls, debounce inside your validator or validate on blur
+                (<code>mode: 'onBlur'</code>).
               </p>
             </div>
           </CardContent>
@@ -129,7 +139,7 @@ const { register } = useField('username', {
 
         <CodeBlock
           code={`// Password confirmation
-const { register } = useField('confirmPassword', {
+const confirmPassword = useField('confirmPassword', {
   validate: (value, formValues) => {
     if (value !== formValues.password) {
       return 'Passwords do not match'
@@ -141,7 +151,7 @@ const { register } = useField('confirmPassword', {
 })
 
 // End date must be after start date
-const { register } = useField('endDate', {
+const endDate = useField('endDate', {
   validate: (value, formValues) => {
     if (new Date(value) <= new Date(formValues.startDate)) {
       return 'End date must be after start date'
@@ -165,10 +175,11 @@ const { register } = useField('endDate', {
         <CodeBlock
           code={`const form = useForm({
   initialValues: { email: '' },
+
   // When to validate
   mode: 'onBlur', // 'onSubmit' | 'onBlur' | 'onChange' | 'onTouched' | 'all'
 
-  // When to re-validate after an error
+  // Mode to use after the first submit (default: keep using mode)
   reValidateMode: 'onChange',
 
   onSubmit: (values) => console.log(values),
@@ -199,11 +210,11 @@ const { register } = useField('endDate', {
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">onTouched</td>
-                <td className="py-3 px-4 text-muted-foreground">Validate on blur, then on change</td>
+                <td className="py-3 px-4 text-muted-foreground">Validate on blur; once a field is touched, also on every change</td>
               </tr>
               <tr className="border-b">
                 <td className="py-3 px-4 font-mono text-primary">all</td>
-                <td className="py-3 px-4 text-muted-foreground">Validate on all events</td>
+                <td className="py-3 px-4 text-muted-foreground">Validate on every change and blur</td>
               </tr>
             </tbody>
           </table>

@@ -42,7 +42,7 @@ export default function FormState() {
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>touched</code></td>
                 <td className="px-4 py-2 text-muted-foreground">TouchedFields</td>
-                <td className="px-4 py-2 text-muted-foreground">Fields that have been focused/blurred</td>
+                <td className="px-4 py-2 text-muted-foreground">Fields that have been blurred (all registered fields after a failed submit)</td>
               </tr>
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>dirty</code></td>
@@ -58,6 +58,11 @@ export default function FormState() {
                 <td className="px-4 py-2"><code>isSubmitting</code></td>
                 <td className="px-4 py-2 text-muted-foreground">boolean</td>
                 <td className="px-4 py-2 text-muted-foreground">True during form submission</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-4 py-2"><code>isSubmitSuccessful</code></td>
+                <td className="px-4 py-2 text-muted-foreground">boolean</td>
+                <td className="px-4 py-2 text-muted-foreground">True after <code>onSubmit</code> resolved without throwing</td>
               </tr>
               <tr className="border-t border-border">
                 <td className="px-4 py-2"><code>submitCount</code></td>
@@ -111,7 +116,7 @@ const submitCount = form.getSubmitCount()`}
       <section className="mb-12">
         <h2 className="text-2xl font-semibold mb-4">React Hook: useFormState</h2>
         <p className="text-muted-foreground mb-4">
-          In React, use <code className="text-primary">useFormState</code> to subscribe to specific state changes:
+          In React, use <code className="text-primary">useFormState</code> (inside a <code className="text-primary">FormProvider</code>) to subscribe to specific state changes:
         </p>
 
         <CodeBlock
@@ -148,7 +153,7 @@ const unwatch = form.watch('email', (value, prevValue) => {
 })
 
 // Watch all values
-const unwatchAll = form.watch((values) => {
+const unwatchAll = form.watch((values, prevValues) => {
   console.log('Form values:', values)
 })
 
@@ -223,12 +228,12 @@ form.on('state-change', (event) => {
 import { createPersistPlugin } from '@oxog/formkeeper/plugins'
 
 const form = createForm({
-  initialValues: { email: '' },
+  initialValues: { email: '', password: '' },
   plugins: [
     createPersistPlugin({
       key: 'my-form',
-      storage: localStorage,
-      include: ['values', 'touched']
+      storage: 'local', // 'local' (localStorage, default) or 'session'
+      include: ['email'] // field names to persist (only values are persisted)
     })
   ],
   onSubmit: async (values) => console.log(values)
