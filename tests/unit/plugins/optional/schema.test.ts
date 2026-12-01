@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { z as z3 } from 'zod/v3'
 import * as yup from 'yup'
 import Joi from 'joi'
 import { createForm } from '@/create-form'
@@ -14,6 +15,15 @@ const zodSchema = z.object({
     name: z.string().min(1, 'Name required').min(2, 'Too short'),
   }),
   items: z.array(z.object({ title: z.string().min(1, 'Title required') })),
+})
+
+// Zod 3 API (shipped by zod 4 as `zod/v3`): the adapter must keep working for zod 3 users
+const zod3Schema = z3.object({
+  user: z3.object({
+    email: z3.string().email('Invalid email'),
+    name: z3.string().min(1, 'Name required').min(2, 'Too short'),
+  }),
+  items: z3.array(z3.object({ title: z3.string().min(1, 'Title required') })),
 })
 
 const yupSchema = yup.object({
@@ -36,6 +46,7 @@ const joiSchema = Joi.object({
 
 describe.each([
   ['zod', zodAdapter(zodSchema)],
+  ['zod v3', zodAdapter(zod3Schema)],
   ['yup', yupAdapter(yupSchema)],
   ['joi', joiAdapter(joiSchema)],
 ])('%s adapter', (_name, validator) => {

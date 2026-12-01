@@ -22,7 +22,6 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov', 'json-summary'],
-      all: true,
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         // type-only module
