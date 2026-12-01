@@ -1,5 +1,6 @@
 import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
-import { useState, FormEvent } from 'react'
+import { WizardPlugin, type WizardAPI } from '@oxog/formkeeper/plugins'
+import { useState, useEffect, FormEvent } from 'react'
 import { ChevronLeft, ChevronRight, Check } from 'lucide-react'
 
 interface WizardValues {
@@ -22,7 +23,6 @@ const steps = [
 ]
 
 export function LiveMultiStepWizard() {
-  const [currentStep, setCurrentStep] = useState(1)
   const [result, setResult] = useState<string | null>(null)
 
   const form = useForm<WizardValues>({
@@ -35,19 +35,36 @@ export function LiveMultiStepWizard() {
       city: '',
       zipCode: '',
     },
+    plugins: [
+      WizardPlugin({
+        steps: [
+          { id: 'personal', title: 'Personal Info', fields: ['firstName', 'lastName'] },
+          { id: 'contact', title: 'Contact', fields: ['email', 'phone'] },
+          { id: 'address', title: 'Address', fields: ['street', 'city', 'zipCode'] },
+        ],
+      }),
+    ],
     onSubmit: async (values) => {
       await new Promise(resolve => setTimeout(resolve, 500))
       setResult(JSON.stringify(values, null, 2))
     },
   })
 
-  const goNext = () => {
-    if (currentStep < 3) setCurrentStep(currentStep + 1)
+  const wizard = form.getPlugin<WizardAPI>('wizard')!
+
+  // 1-based step number for display; follows the wizard's step-change events
+  const [currentStep, setCurrentStep] = useState(wizard.getCurrentStep() + 1)
+  useEffect(() => form.on('step-change', (event) => setCurrentStep(event.to + 1)), [form])
+
+  const goNext = async () => {
+    // next() validates the current step's fields first
+    const moved = await wizard.next()
+    if (!moved) {
+      wizard.getCurrentStepConfig().fields.forEach((name) => form.setTouched(name))
+    }
   }
 
-  const goPrev = () => {
-    if (currentStep > 1) setCurrentStep(currentStep - 1)
-  }
+  const goPrev = () => wizard.back()
 
   return (
     <FormProvider form={form}>

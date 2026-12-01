@@ -154,8 +154,9 @@ function ConfirmPasswordField() {
 }
 
 function AgreeTermsField() {
-  const { register, error, touched } = useField('agreeTerms', {
-    required: 'You must agree to the terms',
+  // required only rejects empty values (false is a value): check for true
+  const { register, value, error, touched } = useField('agreeTerms', {
+    validate: (checked) => checked === true || 'You must agree to the terms',
   })
 
   return (
@@ -164,6 +165,7 @@ function AgreeTermsField() {
         <input
           {...register()}
           type="checkbox"
+          checked={!!value}
           className="w-4 h-4 rounded border-zinc-700 bg-zinc-800/50"
         />
         <span className="text-sm">I agree to the terms and conditions</span>

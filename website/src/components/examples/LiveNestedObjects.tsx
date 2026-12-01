@@ -206,6 +206,7 @@ function PreferencesFields() {
         <input
           {...newsletter.register()}
           type="checkbox"
+          checked={!!newsletter.value}
           className="w-4 h-4 rounded border-zinc-700 bg-zinc-800/50"
         />
         <span className="text-sm">Subscribe to newsletter</span>

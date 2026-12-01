@@ -121,6 +121,7 @@ function ItemField({ index, onRemove, canRemove }: { index: number; onRemove: ()
       <input
         {...completedField.register()}
         type="checkbox"
+        checked={!!completedField.value}
         className="mt-2.5 w-4 h-4 rounded border-zinc-700 bg-zinc-800/50"
       />
       <div className="flex-1">

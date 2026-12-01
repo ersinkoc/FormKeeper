@@ -1,5 +1,6 @@
 import { useForm, useField, FormProvider } from '@oxog/formkeeper/react'
-import { useState, useEffect, useRef, FormEvent } from 'react'
+import { AutosavePlugin } from '@oxog/formkeeper/plugins'
+import { useState, useEffect, FormEvent } from 'react'
 import { Save, Clock } from 'lucide-react'
 
 interface ArticleValues {
@@ -11,7 +12,6 @@ interface ArticleValues {
 export function LiveAutosave() {
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const form = useForm<ArticleValues>({
     initialValues: {
@@ -19,6 +19,17 @@ export function LiveAutosave() {
       content: '',
       tags: '',
     },
+    plugins: [
+      // Saves 2 seconds after the last change (simulated server call)
+      AutosavePlugin<ArticleValues>({
+        debounceMs: 2000,
+        shouldSave: (values) => Boolean(values.title || values.content || values.tags),
+        onSave: async (values) => {
+          await new Promise(resolve => setTimeout(resolve, 300))
+          console.log('Auto-saved:', values)
+        },
+      }),
+    ],
     onSubmit: async (values) => {
       setIsSaving(true)
       await new Promise(resolve => setTimeout(resolve, 500))
@@ -28,34 +39,15 @@ export function LiveAutosave() {
     },
   })
 
-  // Auto-save on value changes (debounced)
-  useEffect(() => {
-    const unsubscribe = form.on('change', () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
-
-      // Only auto-save if there are values
-      const values = form.getValues()
-      const hasContent = values.title || values.content || values.tags
-      if (!hasContent) return
-
-      saveTimeoutRef.current = setTimeout(async () => {
-        setIsSaving(true)
-        await new Promise(resolve => setTimeout(resolve, 300))
-        setLastSaved(new Date())
-        setIsSaving(false)
-        console.log('Auto-saved:', form.getValues())
-      }, 2000) // 2 second debounce
-    })
-
-    return () => {
-      unsubscribe()
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
-    }
-  }, [form])
+  // Follow the autosave plugin's progress events
+  useEffect(
+    () =>
+      form.on('autosave', (event) => {
+        setIsSaving(event.status === 'start')
+        if (event.status === 'success') setLastSaved(new Date())
+      }),
+    [form]
+  )
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
