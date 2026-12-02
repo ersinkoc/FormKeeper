@@ -12,6 +12,10 @@ import type { ValidationEngineAPI } from './validation-engine'
 import type { StateManagerAPI } from './state-manager'
 import type { FieldRegistryAPI } from './field-registry'
 import { notifyStateChange } from './shared'
+import { deepEqual } from '../../utils'
+
+/** Validation passes per submit while values keep changing under it */
+const MAX_VALIDATION_ROUNDS = 5
 
 /**
  * Anything with an optional `preventDefault()`: a DOM `Event`, React's
@@ -77,8 +81,24 @@ export function createSubmitHandlerPlugin<
           timestamp: Date.now(),
         })
 
-        // Validate all fields
-        const isValid = validationEngine ? await validationEngine.validate() : true
+        // Validate all fields. Values edited while an async validator was
+        // pending get validated again: the superseded runs report the newer
+        // runs' verdicts, which must not vouch for the older snapshot.
+        let isValid = true
+        if (validationEngine) {
+          for (let round = 1; ; round++) {
+            const validated = stateManager?.getValues() ?? values
+            isValid = await validationEngine.validate()
+            const current = stateManager?.getValues() ?? validated
+            values = current
+            if (current === validated || deepEqual(current, validated)) break
+            if (round >= MAX_VALIDATION_ROUNDS) {
+              // Values keep changing under validation: never submit them unvalidated
+              isValid = false
+              break
+            }
+          }
+        }
 
         if (!isValid) {
           const errors = validationEngine?.getErrors() ?? {}

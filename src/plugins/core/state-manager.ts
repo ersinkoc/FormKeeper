@@ -68,6 +68,34 @@ function mergeDeep(base: any, partial: any): any {
   return out
 }
 
+/**
+ * Dirty flags for `value` compared to `defaultValue`. Plain objects and arrays
+ * get a nested tree of per-field flags (so `isDirty('user.name')` keeps
+ * working after `setValue('user', ...)` or an array operation); other values
+ * get a single boolean.
+ */
+function dirtyTree(value: any, defaultValue: any): any {
+  const isContainer = (v: any): boolean => isPlainObject(v) || Array.isArray(v)
+  if (!isContainer(value)) return !deepEqual(value, defaultValue)
+
+  const sameKind =
+    isContainer(defaultValue) && Array.isArray(defaultValue) === Array.isArray(value)
+  const out: any = Array.isArray(value) ? [] : {}
+  const keys = new Set(Object.keys(value))
+  if (sameKind) Object.keys(defaultValue).forEach((key) => keys.add(key))
+  for (const key of keys) {
+    if (isUnsafeKey(key)) continue
+    out[key] = dirtyTree(
+      Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined,
+      sameKind && Object.prototype.hasOwnProperty.call(defaultValue, key)
+        ? defaultValue[key]
+        : undefined
+    )
+  }
+  // A difference with no leaf to flag (e.g. `{}` where nothing was): flag the container
+  return !hasAnyTrue(out) && !deepEqual(value, defaultValue) ? true : out
+}
+
 function hasAnyTrue(obj: any): boolean {
   if (typeof obj === 'boolean') return obj
   if (typeof obj !== 'object' || obj === null) return false
@@ -111,7 +139,7 @@ export function createStateManagerPlugin<
       // Update dirty state (skipped with `shouldDirty: false`)
       if (options?.shouldDirty !== false) {
         const defaultValue = deepGet(defaultValues, name)
-        dirty = setIn(dirty, name, !deepEqual(nextValue, defaultValue))
+        dirty = setIn(dirty, name, dirtyTree(nextValue, defaultValue))
       }
 
       // Optionally mark as touched
