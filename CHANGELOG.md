@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- IME composition (Japanese, Chinese, Korean input, ...) was validated on every keystroke of the text being composed: in `onChange` / `all` mode (and `onTouched` after a blur), validators ran for intermediate text such as `k`, `か`, `かn` and showed errors for it. A change event from a composition in progress (`isComposing`) now only updates the value; the committed text is validated once, as a regular change, when the composition ends. `FieldRegistryAPI.isComposing(name)` tells whether a field is being composed.
+- `shouldFocusError` and the focus manager's `focusOnError` / `focusFirstError()` focused the invalid field that was registered (or reported) first, not the first one on the page: a field shown above the others after mount (a conditional field) was skipped in favour of a field below it. They now focus the invalid field whose element comes first in the document, and also find it when the first reported error has no element.
+- React: with `shouldUnregister: true`, StrictMode's simulated unmount unregistered every `useField` / `Controller` field right after mount, and React 18 does not attach the element ref again, so `setFocus()` and focusing the first error did nothing for those fields until they re-rendered. The unregistration now waits for the end of the commit and is skipped when the field is registered again (StrictMode, or field array rows trading names); fields that really unmount are still unregistered.
+
+### Added
+- Real-browser test suite (`npm run test:browser`, `vitest.config.browser.mts`, `tests/browser`; Vitest browser mode with Playwright's Chromium, React 18 StrictMode): trusted typing, IME composition through the Chrome DevTools Protocol, clipboard paste cut to `maxlength`, autofill-like value changes, the browser's focus/blur order and touched state, submitting with Enter and with the button (once while a submit runs), focusing and scrolling to the first error, async validators racing under real timers, and field arrays reordered in the DOM with values, errors and focus following their rows. It runs in the `Browser tests` workflow, not in `npm run check`; locally `PW_CHANNEL=chrome npm run test:browser` uses an installed Chrome.
+
 ## [1.2.2] - 2026-12-02
 
 ### Fixed

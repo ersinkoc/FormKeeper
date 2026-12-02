@@ -25,6 +25,9 @@ export function applyFieldDefault(form: Form<any>, name: string, defaultValue: u
   form.setValue(name as any, defaultValue, { shouldDirty: false })
 }
 
+/** Per form: names whose `shouldUnregister` unregistration waits for the end of the commit */
+const pendingUnregisters = new WeakMap<Form<any>, Set<string>>()
+
 /**
  * useField options
  */
@@ -72,14 +75,26 @@ export function useField(name: string, options?: UseFieldOptions): UseFieldRetur
 
   // Register field on mount, unregister on unmount (with shouldUnregister)
   useEffect(() => {
+    pendingUnregisters.get(form)?.delete(name)
     form.register(name, optionsRef.current)
     applyFieldDefault(form, name, optionsRef.current?.defaultValue)
 
     return () => {
-      const formOptions = form.getOptions()
-      if (formOptions.shouldUnregister) {
-        form.unregister(name)
+      if (!form.getOptions().shouldUnregister) return
+      // Deferred to the end of the commit: StrictMode's simulated unmount, and
+      // rows of a reordered field array handing their names to each other,
+      // register the name again right away (React 18 does not attach the
+      // element ref again, so unregistering would lose it).
+      let pending = pendingUnregisters.get(form)
+      if (!pending) {
+        pending = new Set()
+        pendingUnregisters.set(form, pending)
       }
+      pending.add(name)
+      const names = pending
+      queueMicrotask(() => {
+        if (names.delete(name)) form.unregister(name)
+      })
     }
   }, [form, name])
 

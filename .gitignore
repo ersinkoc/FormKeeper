@@ -53,3 +53,7 @@ website/.vite/
 # Project planning docs (internal use only)
 .project/
 .playwright-mcp/
+
+# Failure screenshots of the browser tests (npm run test:browser)
+tests/browser/__screenshots__/
+.vitest-attachments/

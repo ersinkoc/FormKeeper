@@ -125,7 +125,8 @@
     "website:build": "cd website && npm run build",
     "website:preview": "cd website && npm run preview",
     "website:install": "cd website && npm install",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:browser": "vitest run --config vitest.config.browser.mts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
@@ -136,6 +137,7 @@
     "@types/node": "^20.10.6",
     "@types/react": "^18.2.46",
     "@types/react-dom": "^18.2.18",
+    "@vitest/browser-playwright": "^4.1.12",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
     "eslint": "^10.16.0",
@@ -143,6 +145,7 @@
     "globals": "^17.15.0",
     "joi": "^17.13.9",
     "jsdom": "^23.0.1",
+    "playwright": "^1.65.2",
     "prettier": "^3.1.1",
     "publint": "^0.3.25",
     "react": "^18.2.0",

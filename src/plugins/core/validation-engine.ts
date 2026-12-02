@@ -470,6 +470,8 @@ export function createValidationEnginePlugin<
       // Mode-based validation triggers
       subscriptions.push(
         kernel.on('change', (event) => {
+          // The text of an IME composition is validated once it is committed
+          if (!event.shouldValidate && fieldRegistry?.isComposing(event.name)) return
           if (event.shouldValidate || shouldValidateOn('change', event.name)) {
             trigger(event.name)
           }

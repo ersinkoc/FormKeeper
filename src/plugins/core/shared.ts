@@ -69,3 +69,29 @@ export function batchStateChanges<TValues extends FieldValues, R>(
     }
   }
 }
+
+/** `Node.DOCUMENT_POSITION_PRECEDING` (no `Node` global needed) */
+const DOCUMENT_POSITION_PRECEDING = 2
+
+/**
+ * The element that comes first in the document (what the user sees first),
+ * whatever order the fields were registered in. Elements in the document win
+ * over detached ones; otherwise the earlier one in `elements` wins.
+ */
+export function firstInDocument(elements: HTMLElement[]): HTMLElement | undefined {
+  let first: HTMLElement | undefined
+  for (const element of elements) {
+    if (!first) {
+      first = element
+    } else if (element.isConnected && !first.isConnected) {
+      first = element
+    } else if (
+      element.isConnected &&
+      typeof first.compareDocumentPosition === 'function' &&
+      first.compareDocumentPosition(element) & DOCUMENT_POSITION_PRECEDING
+    ) {
+      first = element
+    }
+  }
+  return first
+}

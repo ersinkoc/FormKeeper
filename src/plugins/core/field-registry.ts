@@ -27,6 +27,18 @@ export interface FieldRegistryAPI {
   setRef(name: string, element: HTMLElement | null): void
   getRef(name: string): HTMLElement | null
   getRules(name: string): ValidationRules | undefined
+  /**
+   * True while an input method (IME) composition is changing the field: its
+   * value follows the text being composed, but mode-based validation waits
+   * until the text is committed.
+   */
+  isComposing(name: string): boolean
+}
+
+/** Whether a change event comes from an IME composition in progress (DOM or React event). */
+function isComposingEvent(event: any): boolean {
+  if (!event || typeof event !== 'object') return false
+  return event.nativeEvent?.isComposing === true || event.isComposing === true
 }
 
 /**
@@ -38,6 +50,9 @@ export function createFieldRegistryPlugin<
   const fields = new Map<string, FieldState>()
   const refs = new Map<string, HTMLElement | null>()
   const rules = new Map<string, ValidationRules>()
+  /** Fields changed by a composition that has not been committed yet */
+  const composing = new Set<string>()
+  const compositionTimers = new Set<ReturnType<typeof setTimeout>>()
   let kernel: Kernel<TValues> | null = null
 
   // Resolved lazily: the state manager is installed after this plugin
@@ -98,6 +113,7 @@ export function createFieldRegistryPlugin<
 
     unregister(name: string): void {
       fields.delete(name)
+      composing.delete(name)
       refs.delete(name)
       rules.delete(name)
 
@@ -142,6 +158,35 @@ export function createFieldRegistryPlugin<
     getRules(name: string): ValidationRules | undefined {
       return rules.get(name)
     },
+
+    isComposing(name: string): boolean {
+      return composing.has(name)
+    },
+  }
+
+  /**
+   * Chrome sends the last input event of a composition (with the committed
+   * text) before `compositionend` and none after it; Firefox sends one more,
+   * non-composing input event after it. Once the composition ends, the
+   * field's value is set again as a regular change (validated per the form's
+   * mode) unless such an input event already did that.
+   */
+  function awaitCompositionEnd(name: string, target: EventTarget | null): void {
+    if (composing.has(name)) return
+    composing.add(name)
+    if (!target || typeof target.addEventListener !== 'function') return
+    target.addEventListener(
+      'compositionend',
+      () => {
+        const timer = setTimeout(() => {
+          compositionTimers.delete(timer)
+          if (!composing.delete(name) || !fields.has(name)) return
+          stateManager()?.setValue(name, stateManager()?.getValue(name))
+        }, 0)
+        compositionTimers.add(timer)
+      },
+      { once: true }
+    )
   }
 
   function handleChange(name: string, event: any): void {
@@ -171,6 +216,12 @@ export function createFieldRegistryPlugin<
     // Update field value
     field.value = value
     field.dirty = true
+
+    if (isComposingEvent(event)) {
+      awaitCompositionEnd(name, event.target ?? null)
+    } else {
+      composing.delete(name)
+    }
 
     // Store the value in the form state (emits the change event)
     stateManager()?.setValue(name, value)
@@ -210,6 +261,9 @@ export function createFieldRegistryPlugin<
     },
 
     uninstall() {
+      compositionTimers.forEach((timer) => clearTimeout(timer))
+      compositionTimers.clear()
+      composing.clear()
       fields.clear()
       refs.clear()
       rules.clear()

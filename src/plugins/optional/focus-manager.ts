@@ -6,6 +6,7 @@
 import type { Plugin, FieldValues } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { FieldRegistryAPI } from '../core/field-registry'
+import { firstInDocument } from '../core/shared'
 
 /**
  * Focus manager options
@@ -152,15 +153,17 @@ export function createFocusManagerPlugin<TValues extends FieldValues>(
       const validationEngine = kernel.getPlugin<any>('validation-engine')
       if (!validationEngine) return
 
-      const fields = getFieldOrder()
-
-      for (const field of fields) {
-        const error = validationEngine.getError(field)
-        if (error) {
-          focusElement(field)
-          break
-        }
-      }
+      // The invalid field that comes first on the page, whatever the
+      // registration order
+      const invalid = getFieldOrder().filter((field) => validationEngine.getError(field))
+      const elements = invalid
+        .map((field) => fieldRegistry?.getRef(field))
+        .filter((element): element is HTMLElement => typeof element?.focus === 'function')
+      const first = firstInDocument(elements)
+      const field = first
+        ? invalid.find((name) => fieldRegistry?.getRef(name) === first)
+        : invalid[0]
+      if (field) focusElement(field)
     },
 
     getFocusedField(): string | null {

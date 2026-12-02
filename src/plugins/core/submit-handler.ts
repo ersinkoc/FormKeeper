@@ -8,7 +8,7 @@ import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from './validation-engine'
 import type { StateManagerAPI } from './state-manager'
 import type { FieldRegistryAPI } from './field-registry'
-import { notifyStateChange } from './shared'
+import { firstInDocument, notifyStateChange } from './shared'
 import { deepEqual } from '../../utils'
 
 /** Validation passes per submit while values keep changing under it */
@@ -193,37 +193,37 @@ export function createSubmitHandlerPlugin<
     },
   }
 
+  /** Focus (and scroll to) the invalid field that comes first on the page */
   function focusFirstError(errors: any): void {
-    const firstErrorField = getFirstErrorField(errors)
+    if (!fieldRegistry) return
+    const elements: HTMLElement[] = []
+    for (const path of errorPaths(errors)) {
+      const element = fieldRegistry.getRef(path)
+      if (element && typeof element.focus === 'function') elements.push(element)
+    }
+    const element = firstInDocument(elements)
+    if (!element) return
+    element.focus()
 
-    if (firstErrorField && fieldRegistry) {
-      const element = fieldRegistry.getRef(firstErrorField)
-      if (element && typeof element.focus === 'function') {
-        element.focus()
-
-        // Scroll into view if needed
-        if (typeof element.scrollIntoView === 'function') {
-          element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        }
-      }
+    // Scroll into view if needed
+    if (typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }
 
-  function getFirstErrorField(errors: any, prefix = ''): string | null {
+  /** Paths of every error message in `errors`, in object order */
+  function errorPaths(errors: any, prefix = '', out: string[] = []): string[] {
     for (const [key, value] of Object.entries(errors)) {
       const path = prefix ? `${prefix}.${key}` : key
 
       if (typeof value === 'string') {
-        return path
-      }
-
-      if (typeof value === 'object' && value !== null) {
-        const nested = getFirstErrorField(value, path)
-        if (nested) return nested
+        if (value) out.push(path)
+      } else if (typeof value === 'object' && value !== null) {
+        errorPaths(value, path, out)
       }
     }
 
-    return null
+    return out
   }
 
   return {
