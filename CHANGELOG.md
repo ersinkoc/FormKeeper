@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
 ### Fixed
 - IME composition (Japanese, Chinese, Korean input, ...) was validated on every keystroke of the text being composed: in `onChange` / `all` mode (and `onTouched` after a blur), validators ran for intermediate text such as `k`, `か`, `かn` and showed errors for it. A change event from a composition in progress (`isComposing`) now only updates the value; the committed text is validated once, as a regular change, when the composition ends. `FieldRegistryAPI.isComposing(name)` tells whether a field is being composed.
 - `shouldFocusError` and the focus manager's `focusOnError` / `focusFirstError()` focused the invalid field that was registered (or reported) first, not the first one on the page: a field shown above the others after mount (a conditional field) was skipped in favour of a field below it. They now focus the invalid field whose element comes first in the document, and also find it when the first reported error has no element.
