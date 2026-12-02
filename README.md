@@ -81,6 +81,20 @@ function EmailField() {
     </div>
   )
 }
+
+function PasswordField() {
+  const { register, error, touched } = useField('password', {
+    required: 'Password is required',
+    minLength: { value: 8, message: 'At least 8 characters' },
+  })
+
+  return (
+    <div>
+      <input {...register()} type="password" />
+      {touched && error && <span>{error}</span>}
+    </div>
+  )
+}
 ```
 
 ### Vanilla JS
@@ -95,13 +109,13 @@ const form = createForm({
   },
 })
 
-const emailInput = document.querySelector('#email')
+const emailInput = document.querySelector<HTMLInputElement>('#email')!
 const { onChange, onBlur } = form.register('email', { required: true })
 
 emailInput.addEventListener('change', onChange)
 emailInput.addEventListener('blur', onBlur)
 
-document.querySelector('form').addEventListener('submit', form.handleSubmit)
+document.querySelector('form')!.addEventListener('submit', form.handleSubmit)
 ```
 
 ## 📊 Comparison

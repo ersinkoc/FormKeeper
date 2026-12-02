@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- README Quick Start examples now compile under `strict` TypeScript and are run by the test suite (`tests/readme`): the React example rendered a `PasswordField` it never defined (added), and the Vanilla JS example called `addEventListener` on `document.querySelector()` results that may be `null` (now `querySelector<HTMLInputElement>('#email')!` and `querySelector('form')!`).
+
 ## [1.3.0] - 2026-12-02
 
 ### Fixed
