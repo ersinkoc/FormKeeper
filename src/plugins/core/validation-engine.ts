@@ -505,19 +505,22 @@ export function createValidationEnginePlugin<
         }),
         kernel.on('reset', (event) => {
           if (!event.name) resetGeneration++
-          if (event.options?.keepErrors) return
+          // In-flight validations are about the discarded values: cancel them
+          // even with `keepErrors` (which only keeps the errors already set)
+          const keepErrors = event.options?.keepErrors === true
           if (event.name) {
             const name = event.name
             batchStateChanges(kernel, () => {
               Array.from(runTokens.keys())
                 .filter((field) => isPathRelated(field, name))
                 .forEach(cancelField)
-              api.clearError(name)
+              if (!keepErrors) api.clearError(name)
             })
             return
           }
           batchStateChanges(kernel, () => {
             Array.from(runTokens.keys()).forEach(cancelField)
+            if (keepErrors) return
             formLevelPaths.clear()
             api.clearErrors()
           })

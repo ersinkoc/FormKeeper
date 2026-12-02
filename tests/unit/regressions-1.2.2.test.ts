@@ -96,6 +96,20 @@ describe('1.2.2 regressions', () => {
     expect(form.getErrors()).toEqual({})
   })
 
+  it('reset({ keepErrors: true }) drops in-flight validations of the discarded values', async () => {
+    const { form, gates } = gatedForm()
+    form.setError('other', 'kept')
+    const validating = form.validateField('name')
+    await until(() => gates.length === 1)
+    form.reset(undefined, { keepErrors: true })
+    expect(form.isValidating()).toBe(false)
+    gates[0]!.resolve('stale error')
+    await validating
+
+    // 1.2.1 published { name: 'stale error' } after the reset
+    expect(form.getErrors()).toEqual({ other: 'kept' })
+  })
+
   it('submits the values validation saw (after beforeValidate hooks)', async () => {
     const onSubmit = vi.fn()
     const beforeSubmit = vi.fn((values: { name: string }) => values)
