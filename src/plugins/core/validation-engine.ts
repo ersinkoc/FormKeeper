@@ -31,6 +31,12 @@ import type { StateManagerAPI } from './state-manager'
  */
 export interface ValidationEngineAPI<TValues extends FieldValues> {
   validate(): Promise<boolean>
+  /**
+   * Like `validate()`, but also returns the values that were validated (the
+   * form values after the plugins' `beforeValidate` hooks). A `reset()` while
+   * it runs makes it resolve `isValid: false` without publishing errors.
+   */
+  validateWithValues(): Promise<{ isValid: boolean; values: TValues }>
   validateField(name: string): Promise<boolean>
   getErrors(): FormErrors<TValues>
   getError(name: string): string | undefined
@@ -67,6 +73,8 @@ export function createValidationEnginePlugin<
   const runTokens = new Map<string, number>()
   const latestRuns = new Map<string, Promise<boolean>>()
   let runSeq = 0
+  // Bumped by a form reset: a validate() started before it publishes nothing
+  let resetGeneration = 0
   const formValidators = new Set<FormValidateFn<TValues>>()
   // Paths whose error came from a form-level validator in the last validate()
   const formLevelPaths = new Set<string>()
@@ -196,10 +204,15 @@ export function createValidationEnginePlugin<
 
   const api: ValidationEngineAPI<TValues> = {
     async validate(): Promise<boolean> {
-      if (!fieldRegistry || !stateManager) return true
+      return (await api.validateWithValues()).isValid
+    },
 
-      const rawValues = stateManager.getValues()
+    async validateWithValues(): Promise<{ isValid: boolean; values: TValues }> {
+      const rawValues = stateManager?.getValues() ?? ({} as TValues)
+      if (!fieldRegistry || !stateManager) return { isValid: true, values: rawValues }
+
       const values = kernel ? kernel.pipeHook('beforeValidate', rawValues) : rawValues
+      const generation = resetGeneration
 
       // Errors produced by form-level validators last time are recomputed
       batchStateChanges(kernel, () => {
@@ -212,7 +225,11 @@ export function createValidationEnginePlugin<
         fieldNames.map((name) => runField(name, values, false))
       )
 
+      if (generation !== resetGeneration) return { isValid: false, values }
+
       const formErrors = await runFormValidators(values)
+      // The form was reset meanwhile: these errors are about discarded values
+      if (generation !== resetGeneration) return { isValid: false, values }
       batchStateChanges(kernel, () => {
         for (const [path, message] of formErrors) {
           // Field-level errors take precedence
@@ -243,7 +260,7 @@ export function createValidationEnginePlugin<
         timestamp: Date.now(),
       })
 
-      return isValid
+      return { isValid, values }
     },
 
     validateField(name: string): Promise<boolean> {
@@ -487,6 +504,7 @@ export function createValidationEnginePlugin<
           }
         }),
         kernel.on('reset', (event) => {
+          if (!event.name) resetGeneration++
           if (event.options?.keepErrors) return
           if (event.name) {
             const name = event.name

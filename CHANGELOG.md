@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `reset()` while a submit was still validating did not stop it: the reset values were validated and submitted (`onSubmit` received the defaults). A form `reset()` now cancels a submit that has not reached `onSubmit` yet (no `onSubmit` / `onError` call, no `submit-success` / `submit-error` event). `resetField()` and a `reset()` inside `onSubmit` do not cancel.
+- `reset()` while `validate()` was waiting for an async validator let it publish errors for the discarded values afterwards. Such a `validate()` now resolves `false` and sets no errors.
+- When a plugin transformed values in `beforeValidate` (e.g. trimming), `onSubmit` and `beforeSubmit` received the untransformed values, which were never validated. They now receive the values that were validated. The form values themselves are unchanged.
+
+### Added
+- `ValidationEngineAPI.validateWithValues()`: like `validate()`, and also returns the values that were validated.
+
 ## [1.2.1] - 2026-12-02
 
 ### Fixed

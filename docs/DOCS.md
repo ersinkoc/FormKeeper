@@ -184,7 +184,9 @@ Schema libraries are supported through `createSchemaPlugin` with
 Plugins can also implement hooks (`beforeRegister`, `afterRegister`,
 `beforeValidate`, `afterValidate`, `beforeSubmit` — return `false` to cancel —
 `afterSubmit`, `beforeReset`, `afterReset`, `onValueChange`, `onErrorChange`,
-`onStateChange`).
+`onStateChange`). Values returned by `beforeValidate` are what gets validated
+and, on success, what `beforeSubmit` and `onSubmit` receive (the form values
+themselves are not changed).
 
 ```typescript
 form.on('state-change', ({ state }) => render(state)) // any state change
@@ -244,6 +246,12 @@ Reset form to initial or provided values (deep-merged over the defaults).
 Clears values, touched/dirty flags, errors and the submit count unless
 `keepValues`, `keepTouched`, `keepDirty`, `keepErrors` or `keepSubmitCount`
 is set.
+
+A `reset()` while a submit is still validating cancels that submit: `onSubmit`
+and `onError` are not called and no `submit-success` / `submit-error` event is
+emitted. A `validate()` running at that moment resolves `false` without setting
+errors. (`resetField()` does not cancel; a `reset()` from inside `onSubmit`
+does not affect the submit that is running.)
 
 **Parameters:**
 - `values` - New values (optional)

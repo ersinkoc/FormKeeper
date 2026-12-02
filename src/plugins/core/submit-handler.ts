@@ -52,6 +52,8 @@ export function createSubmitHandlerPlugin<
   let stateManager: StateManagerAPI<TValues> | null = null
   let fieldRegistry: FieldRegistryAPI | null = null
   let unsubscribeReset: (() => void) | null = null
+  // Bumped by a form reset: a submit still validating is cancelled
+  let resetGeneration = 0
 
   const api: SubmitHandlerAPI<TValues> = {
     async handleSubmit(e?: SubmitEventLike): Promise<void> {
@@ -67,6 +69,7 @@ export function createSubmitHandlerPlugin<
       // Keep a reference: destroy() during an async submit nulls `kernel`
       const k = kernel
       let values = stateManager?.getValues() ?? ({} as TValues)
+      const generation = resetGeneration
 
       try {
         _isSubmitting = true
@@ -87,11 +90,16 @@ export function createSubmitHandlerPlugin<
         let isValid = true
         if (validationEngine) {
           for (let round = 1; ; round++) {
-            const validated = stateManager?.getValues() ?? values
-            isValid = await validationEngine.validate()
-            const current = stateManager?.getValues() ?? validated
-            values = current
-            if (current === validated || deepEqual(current, validated)) break
+            const raw = stateManager?.getValues() ?? values
+            // Submit exactly what was validated (after `beforeValidate` hooks)
+            const result = await validationEngine.validateWithValues()
+            // reset() while validating cancels the submit (the `finally`
+            // below clears the submitting state)
+            if (generation !== resetGeneration) return
+            isValid = result.isValid
+            values = result.values
+            const current = stateManager?.getValues() ?? raw
+            if (current === raw || deepEqual(current, raw)) break
             if (round >= MAX_VALIDATION_ROUNDS) {
               // Values keep changing under validation: never submit them unvalidated
               isValid = false
@@ -234,7 +242,9 @@ export function createSubmitHandlerPlugin<
 
       // reset() clears the submit state unless `keepSubmitCount` is set
       unsubscribeReset = kernel.on('reset', (event) => {
-        if (event.name || event.options?.keepSubmitCount) return
+        if (event.name) return
+        resetGeneration++
+        if (event.options?.keepSubmitCount) return
         _submitCount = 0
         _isSubmitSuccessful = false
       })
