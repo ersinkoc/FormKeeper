@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
 ### Fixed
 - `submit()` could call `onSubmit` with values that failed validation: when a field was edited while its async validator was still running (e.g. `mode: 'onChange'`), the older run took the newer run's verdict, but `onSubmit` received the values from before the edit. Values that change during submit validation are now validated again and the edited values are submitted; if they keep changing (more than 5 passes), the submit fails instead of sending unvalidated values.
 - Setting an object or array (`setValue('user', {...})`, and every field array operation: `append`, `remove`, `move`, ...) stored a single `true`/`false` as its dirty state, so `isDirty('user.name')`, `useField('items.0.name').dirty` and `getDirty()` reported every field inside as clean. Dirty state is now kept per field, in the nested shape `DirtyFields` declares (`{ user: { name: true, email: false } }`); a removed array item or an added empty object still marks the parent dirty.
