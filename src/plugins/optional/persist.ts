@@ -3,11 +3,7 @@
  * Saves and restores form values from localStorage or sessionStorage
  */
 
-import type {
-  Plugin,
-  FieldValues,
-  DeepPartial,
-} from '../../types'
+import type { Plugin, FieldValues, DeepPartial } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { StateManagerAPI } from '../core/state-manager'
 

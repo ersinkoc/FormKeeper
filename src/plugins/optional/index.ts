@@ -4,9 +4,18 @@
  */
 
 export { createAutosavePlugin, type AutosaveOptions, type AutosaveAPI } from './autosave'
-export { createPersistPlugin, type PersistOptions, type PersistAPI, type StorageType } from './persist'
+export {
+  createPersistPlugin,
+  type PersistOptions,
+  type PersistAPI,
+  type StorageType,
+} from './persist'
 export { createWizardPlugin, type WizardOptions, type WizardAPI, type WizardStep } from './wizard'
-export { createFocusManagerPlugin, type FocusManagerOptions, type FocusManagerAPI } from './focus-manager'
+export {
+  createFocusManagerPlugin,
+  type FocusManagerOptions,
+  type FocusManagerAPI,
+} from './focus-manager'
 export {
   createSchemaPlugin,
   type SchemaOptions,

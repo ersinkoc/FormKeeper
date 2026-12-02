@@ -20,9 +20,7 @@ function mount(setup: () => () => any) {
 describe('Vue adapter', () => {
   it('useForm refs follow value, error, touched and submit changes', async () => {
     const scope = effectScope()
-    const form = scope.run(() =>
-      useForm({ initialValues: { email: '' }, onSubmit: vi.fn() })
-    )!
+    const form = scope.run(() => useForm({ initialValues: { email: '' }, onSubmit: vi.fn() }))!
     form.register('email', { required: 'Req' })
 
     form.setValue('email', 'a')
@@ -101,7 +99,10 @@ describe('Vue adapter', () => {
   })
 
   it('useWatch, useFormState and useFieldArray are reactive', async () => {
-    const form = createForm({ initialValues: { user: { name: '' }, items: [1] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { user: { name: '' }, items: [1] },
+      onSubmit: vi.fn(),
+    })
     const cb = vi.fn()
     let watched: any
     let state: any

@@ -16,10 +16,7 @@ export function useFieldArray(name: string): FieldArrayReturn<any, any> {
   const form = useFormContext()
   const arrayField = useMemo(() => form.useFieldArray(name), [form, name])
 
-  const subscribe = useCallback(
-    (callback: () => void) => form.on('state-change', callback),
-    [form]
-  )
+  const subscribe = useCallback((callback: () => void) => form.on('state-change', callback), [form])
 
   // `fields` is replaced (never mutated) on every operation, so the
   // reference itself is a correct snapshot

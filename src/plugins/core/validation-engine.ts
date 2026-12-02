@@ -4,13 +4,7 @@
  * form-level validators and mode-based triggers.
  */
 
-import {
-  deepGet,
-  setIn,
-  unsetIn,
-  flattenPaths,
-  isPathRelated,
-} from '../../utils'
+import { deepGet, setIn, unsetIn, flattenPaths, isPathRelated } from '../../utils'
 import { batchStateChanges, notifyStateChange } from './shared'
 import type {
   Plugin,
@@ -64,7 +58,7 @@ function hasAnyError(obj: unknown): boolean {
  * Create validation engine plugin
  */
 export function createValidationEnginePlugin<
-  TValues extends FieldValues = FieldValues
+  TValues extends FieldValues = FieldValues,
 >(): Plugin<TValues> {
   let errors: FormErrors<TValues> = {}
   const validating = new Set<string>()
@@ -146,8 +140,7 @@ export function createValidationEnginePlugin<
         error = await computeFieldError(name, allValues, abortController.signal)
       } catch (thrown) {
         // A throwing validator must not become an unhandled rejection
-        error =
-          thrown instanceof Error && thrown.message ? thrown.message : 'Validation failed'
+        error = thrown instanceof Error && thrown.message ? thrown.message : 'Validation failed'
         kernel?.emitError(thrown, `validation:${name}`)
       }
 
@@ -221,9 +214,7 @@ export function createValidationEnginePlugin<
       })
 
       const fieldNames = fieldRegistry.getRegisteredNames()
-      const results = await Promise.all(
-        fieldNames.map((name) => runField(name, values, false))
-      )
+      const results = await Promise.all(fieldNames.map((name) => runField(name, values, false)))
 
       if (generation !== resetGeneration) return { isValid: false, values }
 
@@ -329,9 +320,7 @@ export function createValidationEnginePlugin<
         (Array.isArray(value) && value.length === 0)
 
       if (isEmpty) {
-        return typeof rules.required === 'string'
-          ? rules.required
-          : 'This field is required'
+        return typeof rules.required === 'string' ? rules.required : 'This field is required'
       }
     }
 
@@ -339,9 +328,7 @@ export function createValidationEnginePlugin<
     if (rules.min !== undefined && typeof value === 'number') {
       const min = typeof rules.min === 'object' ? rules.min.value : rules.min
       if (value < min) {
-        return typeof rules.min === 'object'
-          ? rules.min.message
-          : `Value must be at least ${min}`
+        return typeof rules.min === 'object' ? rules.min.message : `Value must be at least ${min}`
       }
     }
 
@@ -349,21 +336,16 @@ export function createValidationEnginePlugin<
     if (rules.max !== undefined && typeof value === 'number') {
       const max = typeof rules.max === 'object' ? rules.max.value : rules.max
       if (value > max) {
-        return typeof rules.max === 'object'
-          ? rules.max.message
-          : `Value must be at most ${max}`
+        return typeof rules.max === 'object' ? rules.max.message : `Value must be at most ${max}`
       }
     }
 
     // MinLength (for strings/arrays)
     if (rules.minLength !== undefined) {
       const minLength =
-        typeof rules.minLength === 'object'
-          ? rules.minLength.value
-          : rules.minLength
+        typeof rules.minLength === 'object' ? rules.minLength.value : rules.minLength
 
-      const length =
-        typeof value === 'string' || Array.isArray(value) ? value.length : 0
+      const length = typeof value === 'string' || Array.isArray(value) ? value.length : 0
 
       if (length < minLength) {
         return typeof rules.minLength === 'object'
@@ -375,12 +357,9 @@ export function createValidationEnginePlugin<
     // MaxLength (for strings/arrays)
     if (rules.maxLength !== undefined) {
       const maxLength =
-        typeof rules.maxLength === 'object'
-          ? rules.maxLength.value
-          : rules.maxLength
+        typeof rules.maxLength === 'object' ? rules.maxLength.value : rules.maxLength
 
-      const length =
-        typeof value === 'string' || Array.isArray(value) ? value.length : 0
+      const length = typeof value === 'string' || Array.isArray(value) ? value.length : 0
 
       if (length > maxLength) {
         return typeof rules.maxLength === 'object'
@@ -391,15 +370,12 @@ export function createValidationEnginePlugin<
 
     // Pattern (for strings)
     if (rules.pattern && typeof value === 'string') {
-      const pattern =
-        rules.pattern instanceof RegExp ? rules.pattern : rules.pattern.value
+      const pattern = rules.pattern instanceof RegExp ? rules.pattern : rules.pattern.value
 
       // A global/sticky RegExp keeps `lastIndex` between calls
       pattern.lastIndex = 0
       if (!pattern.test(value)) {
-        return rules.pattern instanceof RegExp
-          ? 'Invalid format'
-          : rules.pattern.message
+        return rules.pattern instanceof RegExp ? 'Invalid format' : rules.pattern.message
       }
     }
 
@@ -463,7 +439,7 @@ export function createValidationEnginePlugin<
     const mode =
       submitCount > 0 && options.reValidateMode
         ? options.reValidateMode
-        : options.mode ?? 'onSubmit'
+        : (options.mode ?? 'onSubmit')
 
     switch (mode) {
       case 'all':

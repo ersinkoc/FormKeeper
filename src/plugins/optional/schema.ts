@@ -4,11 +4,7 @@
  */
 
 import { normalizePath, parsePath, setIn } from '../../utils'
-import type {
-  Plugin,
-  FieldValues,
-  Unsubscribe,
-} from '../../types'
+import type { Plugin, FieldValues, Unsubscribe } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from '../core/validation-engine'
 import type { StateManagerAPI } from '../core/state-manager'
@@ -60,9 +56,7 @@ function pickField(name: string, result: SchemaValidationResult): SchemaValidati
 /**
  * Zod schema adapter
  */
-export function zodAdapter<TValues extends FieldValues>(
-  schema: any
-): SchemaValidator<TValues> {
+export function zodAdapter<TValues extends FieldValues>(schema: any): SchemaValidator<TValues> {
   const adapter: SchemaValidator<TValues> = {
     validate(values: TValues): SchemaValidationResult {
       const result = schema.safeParse(values)
@@ -109,9 +103,7 @@ export function zodAdapter<TValues extends FieldValues>(
 /**
  * Yup schema adapter
  */
-export function yupAdapter<TValues extends FieldValues>(
-  schema: any
-): SchemaValidator<TValues> {
+export function yupAdapter<TValues extends FieldValues>(schema: any): SchemaValidator<TValues> {
   return {
     async validate(values: TValues): Promise<SchemaValidationResult> {
       try {
@@ -133,7 +125,11 @@ export function yupAdapter<TValues extends FieldValues>(
       }
     },
 
-    async validateField(name: string, value: any, values?: TValues): Promise<SchemaValidationResult> {
+    async validateField(
+      name: string,
+      value: any,
+      values?: TValues
+    ): Promise<SchemaValidationResult> {
       // validateAt needs the whole object for nested paths
       const target = values ?? setIn({}, name, value, true)
       try {
@@ -153,9 +149,7 @@ export function yupAdapter<TValues extends FieldValues>(
 /**
  * Joi schema adapter
  */
-export function joiAdapter<TValues extends FieldValues>(
-  schema: any
-): SchemaValidator<TValues> {
+export function joiAdapter<TValues extends FieldValues>(schema: any): SchemaValidator<TValues> {
   const adapter: SchemaValidator<TValues> = {
     validate(values: TValues): SchemaValidationResult {
       const result = schema.validate(values, { abortEarly: false })

@@ -27,10 +27,7 @@ export function useFormState<TValues extends FieldValues = FieldValues>(
   const form = useFormContext<TValues>()
   const selectKey = options?.select ? options.select.join(',') : ''
 
-  const subscribe = useCallback(
-    (callback: () => void) => form.on('state-change', callback),
-    [form]
-  )
+  const subscribe = useCallback((callback: () => void) => form.on('state-change', callback), [form])
 
   const cacheRef = useRef<FormState<TValues> | null>(null)
 

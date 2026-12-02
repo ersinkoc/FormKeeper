@@ -21,7 +21,15 @@ assert.ok(form.getPlugin('wizard'))
 
 let kernel
 const store = createFormStore({ initialValues: {}, onSubmit() {} })
-store.form.registerPlugin({ name: 'probe', version: '1', type: 'optional', install(k) { kernel = k }, uninstall() {} })
+store.form.registerPlugin({
+  name: 'probe',
+  version: '1',
+  type: 'optional',
+  install(k) {
+    kernel = k
+  },
+  uninstall() {},
+})
 assert.ok(kernel instanceof Kernel, 'svelte entry uses the Kernel class of the main entry (CJS)')
 store.destroy()
 console.log('CJS smoke ok')

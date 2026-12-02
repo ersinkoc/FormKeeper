@@ -134,9 +134,7 @@ describe('Submit Handler Plugin', () => {
 
     await form.submit()
 
-    expect(onError).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'Email is required' })
-    )
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ email: 'Email is required' }))
   })
 
   it('should emit submit event', async () => {

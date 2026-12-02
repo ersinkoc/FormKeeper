@@ -4,12 +4,7 @@
  */
 
 import { debounce } from '../../utils'
-import type {
-  Plugin,
-  FieldValues,
-  FormEvent,
-  Unsubscribe,
-} from '../../types'
+import type { Plugin, FieldValues, FormEvent, Unsubscribe } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { StateManagerAPI } from '../core/state-manager'
 

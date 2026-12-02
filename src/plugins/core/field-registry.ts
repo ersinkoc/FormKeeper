@@ -33,7 +33,7 @@ export interface FieldRegistryAPI {
  * Create field registry plugin
  */
 export function createFieldRegistryPlugin<
-  TValues extends FieldValues = FieldValues
+  TValues extends FieldValues = FieldValues,
 >(): Plugin<TValues> {
   const fields = new Map<string, FieldState>()
   const refs = new Map<string, HTMLElement | null>()

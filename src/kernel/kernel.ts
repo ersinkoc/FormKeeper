@@ -132,10 +132,7 @@ export class Kernel<TValues extends FieldValues = FieldValues> {
    * @param handler - Event handler
    * @returns Unsubscribe function
    */
-  on<E extends EventType>(
-    eventType: E,
-    handler: EventHandler<E, TValues>
-  ): Unsubscribe {
+  on<E extends EventType>(eventType: E, handler: EventHandler<E, TValues>): Unsubscribe {
     return this.eventBus.on(eventType, handler)
   }
 
@@ -144,10 +141,7 @@ export class Kernel<TValues extends FieldValues = FieldValues> {
    * @param eventType - Event type
    * @param handler - Event handler
    */
-  off<E extends EventType>(
-    eventType: E,
-    handler: EventHandler<E, TValues>
-  ): void {
+  off<E extends EventType>(eventType: E, handler: EventHandler<E, TValues>): void {
     this.eventBus.off(eventType, handler)
   }
 

@@ -24,15 +24,13 @@ export type FieldPath<_TValues extends FieldValues = FieldValues> = string
  */
 export type FieldPathValue<
   _TValues extends FieldValues = FieldValues,
-  _TPath extends FieldPath<_TValues> = FieldPath<_TValues>
+  _TPath extends FieldPath<_TValues> = FieldPath<_TValues>,
 > = any
 
 /**
  * Makes all properties in T optional recursively
  */
-export type DeepPartial<T> = T extends object
-  ? { [P in keyof T]?: DeepPartial<T[P]> }
-  : T
+export type DeepPartial<T> = T extends object ? { [P in keyof T]?: DeepPartial<T[P]> } : T
 
 // ============================================================================
 // FIELD TYPES
@@ -78,27 +76,21 @@ export interface FieldState {
  * Form errors object with nested structure matching form values
  */
 export type FormErrors<TValues extends FieldValues> = {
-  [K in keyof TValues]?: TValues[K] extends object
-    ? FormErrors<TValues[K]>
-    : string
+  [K in keyof TValues]?: TValues[K] extends object ? FormErrors<TValues[K]> : string
 }
 
 /**
  * Touched fields object with nested structure matching form values
  */
 export type TouchedFields<TValues extends FieldValues> = {
-  [K in keyof TValues]?: TValues[K] extends object
-    ? TouchedFields<TValues[K]>
-    : boolean
+  [K in keyof TValues]?: TValues[K] extends object ? TouchedFields<TValues[K]> : boolean
 }
 
 /**
  * Dirty fields object with nested structure matching form values
  */
 export type DirtyFields<TValues extends FieldValues> = {
-  [K in keyof TValues]?: TValues[K] extends object
-    ? DirtyFields<TValues[K]>
-    : boolean
+  [K in keyof TValues]?: TValues[K] extends object ? DirtyFields<TValues[K]> : boolean
 }
 
 // ============================================================================
@@ -157,25 +149,21 @@ export interface ValidationRules<TValue = any> {
  * Validation mode - when to validate
  */
 export type ValidationMode =
-  | 'onSubmit'   // Only validate on submit
-  | 'onBlur'     // Validate on blur
-  | 'onChange'   // Validate on every change
-  | 'onTouched'  // Validate after first blur, then on change
-  | 'all'        // Validate on all events
+  | 'onSubmit' // Only validate on submit
+  | 'onBlur' // Validate on blur
+  | 'onChange' // Validate on every change
+  | 'onTouched' // Validate after first blur, then on change
+  | 'all' // Validate on all events
 
 /**
  * Submit handler function
  */
-export type SubmitHandler<TValues extends FieldValues> = (
-  values: TValues
-) => void | Promise<void>
+export type SubmitHandler<TValues extends FieldValues> = (values: TValues) => void | Promise<void>
 
 /**
  * Error handler function
  */
-export type ErrorHandler<TValues extends FieldValues> = (
-  errors: FormErrors<TValues>
-) => void
+export type ErrorHandler<TValues extends FieldValues> = (errors: FormErrors<TValues>) => void
 
 /**
  * Form-level validation function
@@ -296,29 +284,19 @@ export interface FieldArrayOptions {
  */
 export interface FieldArrayReturn<
   _TValues extends FieldValues = FieldValues,
-  _TName extends FieldPath<_TValues> = FieldPath<_TValues>
+  _TName extends FieldPath<_TValues> = FieldPath<_TValues>,
 > {
   /** Array of fields with unique IDs */
   fields: FieldArrayItem[]
 
   /** Append item to end of array */
-  append: (
-    value: any,
-    options?: FieldArrayOptions
-  ) => void
+  append: (value: any, options?: FieldArrayOptions) => void
 
   /** Prepend item to start of array */
-  prepend: (
-    value: any,
-    options?: FieldArrayOptions
-  ) => void
+  prepend: (value: any, options?: FieldArrayOptions) => void
 
   /** Insert item at index */
-  insert: (
-    index: number,
-    value: any,
-    options?: FieldArrayOptions
-  ) => void
+  insert: (index: number, value: any, options?: FieldArrayOptions) => void
 
   /** Remove item(s) at index/indices */
   /** Remove the item(s) at the given index(es); without an index, removes all items */
@@ -637,7 +615,4 @@ export interface PluginInfo {
 /**
  * Watch callback function
  */
-export type WatchCallback<TValue = any> = (
-  value: TValue,
-  prevValue: TValue
-) => void
+export type WatchCallback<TValue = any> = (value: TValue, prevValue: TValue) => void

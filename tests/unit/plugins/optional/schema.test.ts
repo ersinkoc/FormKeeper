@@ -37,7 +37,9 @@ const yupSchema = yup.object({
 const joiSchema = Joi.object({
   user: Joi.object({
     email: Joi.string().email().messages({ 'string.email': 'Invalid email' }),
-    name: Joi.string().min(2).messages({ 'string.empty': 'Name required', 'string.min': 'Too short' }),
+    name: Joi.string()
+      .min(2)
+      .messages({ 'string.empty': 'Name required', 'string.min': 'Too short' }),
   }),
   items: Joi.array().items(
     Joi.object({ title: Joi.string().messages({ 'string.empty': 'Title required' }) })

@@ -3,10 +3,7 @@
  * Handles form submission, validation, and error focusing
  */
 
-import type {
-  Plugin,
-  FieldValues,
-} from '../../types'
+import type { Plugin, FieldValues } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from './validation-engine'
 import type { StateManagerAPI } from './state-manager'
@@ -42,7 +39,7 @@ export interface SubmitHandlerAPI<_TValues extends FieldValues = FieldValues> {
  * Create submit handler plugin
  */
 export function createSubmitHandlerPlugin<
-  TValues extends FieldValues = FieldValues
+  TValues extends FieldValues = FieldValues,
 >(): Plugin<TValues> {
   let _isSubmitting = false
   let _isSubmitSuccessful = false

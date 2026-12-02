@@ -246,9 +246,7 @@ describe('Array Field Operations', () => {
   it('should handle nested field arrays', () => {
     const form = createForm({
       initialValues: {
-        users: [
-          { name: 'John', hobbies: ['reading'] },
-        ],
+        users: [{ name: 'John', hobbies: ['reading'] }],
       },
       onSubmit: vi.fn(),
     })

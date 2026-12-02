@@ -19,10 +19,7 @@ export function useWatch<TValue = any>(name: string): TValue
  * @param name - Field name to watch
  * @param callback - Called on value change
  */
-export function useWatch<TValue = any>(
-  name: string,
-  callback: WatchCallback<TValue>
-): void
+export function useWatch<TValue = any>(name: string, callback: WatchCallback<TValue>): void
 
 /**
  * Watch all values
@@ -67,9 +64,7 @@ export function useWatch<TValue = any>(
   useEffect(() => {
     if (!hasCallback) return undefined
     const listener = (next: any, prev: any) => cbRef.current?.(next, prev)
-    return name !== undefined
-      ? form.watch(name as any, listener)
-      : form.watch(listener)
+    return name !== undefined ? form.watch(name as any, listener) : form.watch(listener)
   }, [form, name, hasCallback])
 
   return hasCallback ? undefined : (value as TValue)

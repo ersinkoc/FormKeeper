@@ -5,11 +5,7 @@
 
 import { useRef, useEffect, useSyncExternalStore, useCallback } from 'react'
 import { createForm, type Form } from '../../create-form'
-import type {
-  FormOptions,
-  FieldValues,
-  FormState,
-} from '../../types'
+import type { FormOptions, FieldValues, FormState } from '../../types'
 
 /**
  * useForm options
@@ -73,12 +69,8 @@ export function useForm<TValues extends FieldValues = FieldValues>(
     formRef.current = createForm<TValues>({
       ...initial,
       onSubmit: (values) => optionsRef.current.onSubmit(values),
-      onError: initial.onError
-        ? (errors) => optionsRef.current.onError?.(errors)
-        : undefined,
-      validate: initial.validate
-        ? (values) => optionsRef.current.validate?.(values)
-        : undefined,
+      onError: initial.onError ? (errors) => optionsRef.current.onError?.(errors) : undefined,
+      validate: initial.validate ? (values) => optionsRef.current.validate?.(values) : undefined,
     })
   }
 

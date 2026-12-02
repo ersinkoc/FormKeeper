@@ -47,12 +47,7 @@ export interface ControllerRenderProps {
  * Controller component for custom inputs
  * @param props - Controller props
  */
-export function Controller({
-  name,
-  rules,
-  defaultValue,
-  render,
-}: ControllerProps): ReactElement {
+export function Controller({ name, rules, defaultValue, render }: ControllerProps): ReactElement {
   const form = useFormContext()
   const field = useField(name, rules)
 

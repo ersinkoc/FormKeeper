@@ -73,9 +73,7 @@ function readState<TValues extends FieldValues>(form: Form<TValues>): FormState<
  * @param options - Form options
  * @returns Form methods and reactive state
  */
-export function useForm<TValues extends FieldValues = FieldValues>(
-  options: FormOptions<TValues>
-) {
+export function useForm<TValues extends FieldValues = FieldValues>(options: FormOptions<TValues>) {
   const form = createForm(options)
   const initial = readState(form)
 
@@ -149,7 +147,8 @@ export function useForm<TValues extends FieldValues = FieldValues>(
 export function provideForm<TValues extends FieldValues>(
   form: Form<TValues> | { form: Form<TValues> }
 ): void {
-  const instance = 'form' in form && typeof (form as any).on !== 'function' ? form.form : (form as Form<TValues>)
+  const instance =
+    'form' in form && typeof (form as any).on !== 'function' ? form.form : (form as Form<TValues>)
   if (getCurrentInstance()) {
     attachToComponent(instance)
   } else {
@@ -163,9 +162,7 @@ export function provideForm<TValues extends FieldValues>(
  */
 export function injectForm<TValues extends FieldValues = FieldValues>(): Form<TValues> {
   const instance = getCurrentInstance()
-  const form = instance
-    ? (ownForms.get(instance) ?? inject(FORM_CONTEXT_KEY, null))
-    : null
+  const form = instance ? (ownForms.get(instance) ?? inject(FORM_CONTEXT_KEY, null)) : null
 
   if (!form) {
     throw new Error('injectForm must be used within a form provider')
@@ -236,10 +233,7 @@ function injectFormOrThrow(message: string): Form<any> {
  * Watch a field value
  */
 export function useWatch<TValue = any>(name: string): ComputedRef<TValue>
-export function useWatch<TValue = any>(
-  name: string,
-  callback: WatchCallback<TValue>
-): void
+export function useWatch<TValue = any>(name: string, callback: WatchCallback<TValue>): void
 export function useWatch<TValue = any>(
   nameOrCallback: string | WatchCallback,
   callback?: WatchCallback<TValue>

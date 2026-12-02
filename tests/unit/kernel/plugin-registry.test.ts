@@ -39,9 +39,7 @@ describe('PluginRegistry', () => {
 
     registry.register(plugin)
 
-    expect(() => registry.register(plugin)).toThrow(
-      'Plugin "test-plugin" is already registered'
-    )
+    expect(() => registry.register(plugin)).toThrow('Plugin "test-plugin" is already registered')
   })
 
   it('should unregister a plugin', () => {

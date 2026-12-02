@@ -1,5 +1,5 @@
-import reactHooks from 'eslint-plugin-react-hooks';
-import { oxogConfig } from './eslint.base.mjs';
+import reactHooks from 'eslint-plugin-react-hooks'
+import { oxogConfig } from './eslint.base.mjs'
 
 export default [
   ...oxogConfig({ browser: true }),
@@ -23,11 +23,15 @@ export default [
   },
   {
     // The classic hooks rules (rules-of-hooks, exhaustive-deps) for the React adapter
-    files: ['src/adapters/react/**/*.{ts,tsx}', 'tests/unit/adapters/react/**/*.{ts,tsx}', 'tests/unit/ssr.test.tsx'],
+    files: [
+      'src/adapters/react/**/*.{ts,tsx}',
+      'tests/unit/adapters/react/**/*.{ts,tsx}',
+      'tests/unit/ssr.test.tsx',
+    ],
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
-];
+]

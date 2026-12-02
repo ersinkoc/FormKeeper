@@ -171,9 +171,9 @@ describe('createForm', () => {
   })
 
   it('should track submit state', async () => {
-    const onSubmit = vi.fn().mockImplementation(
-      () => new Promise((resolve) => setTimeout(resolve, 100))
-    )
+    const onSubmit = vi
+      .fn()
+      .mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 100)))
 
     const form = createForm({
       initialValues: { email: '' },

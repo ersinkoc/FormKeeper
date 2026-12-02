@@ -8,7 +8,14 @@
  * failing validation for values that no longer exist).
  */
 
-import { generateId, deepGet, parsePath, isPathRelated, isPlainObject, flattenPaths } from '../../utils'
+import {
+  generateId,
+  deepGet,
+  parsePath,
+  isPathRelated,
+  isPlainObject,
+  flattenPaths,
+} from '../../utils'
 import { batchStateChanges } from './shared'
 import type {
   Plugin,
@@ -50,7 +57,7 @@ function toField(item: any, id: string): FieldArrayItem {
  * Create array fields plugin
  */
 export function createArrayFieldsPlugin<
-  TValues extends FieldValues = FieldValues
+  TValues extends FieldValues = FieldValues,
 >(): Plugin<TValues> {
   const arrays = new Map<string, FieldArrayState>()
   const subscriptions: Unsubscribe[] = []
@@ -168,12 +175,7 @@ export function createArrayFieldsPlugin<
     }
   }
 
-  function apply(
-    name: string,
-    newArray: any[],
-    fields: FieldArrayItem[],
-    map: IndexMap
-  ): void {
+  function apply(name: string, newArray: any[], fields: FieldArrayItem[], map: IndexMap): void {
     const state = getState(name)
     batchStateChanges(kernel, () => {
       applying++
@@ -195,7 +197,10 @@ export function createArrayFieldsPlugin<
     setTimeout(() => {
       const reg = registry()
       if (!reg) return
-      const candidates = [target, ...reg.getRegisteredNames().filter((n) => isPathRelated(n, target))]
+      const candidates = [
+        target,
+        ...reg.getRegisteredNames().filter((n) => isPathRelated(n, target)),
+      ]
       for (const candidate of candidates) {
         const element = reg.getRef(candidate)
         if (element && typeof element.focus === 'function') {
@@ -250,14 +255,10 @@ export function createArrayFieldsPlugin<
     const array = currentArray(name)
     const state = getState(name)
     // remove() without an index removes every item
-    const indices = index === undefined ? identity(array.length) : Array.isArray(index) ? index : [index]
+    const indices =
+      index === undefined ? identity(array.length) : Array.isArray(index) ? index : [index]
     const keep = (_: unknown, i: number) => !indices.includes(i)
-    apply(
-      name,
-      array.filter(keep),
-      state.fields.filter(keep),
-      identity(array.length).filter(keep)
-    )
+    apply(name, array.filter(keep), state.fields.filter(keep), identity(array.length).filter(keep))
   }
 
   function swap(name: string, indexA: number, indexB: number): void {
@@ -327,7 +328,10 @@ export function createArrayFieldsPlugin<
           if (applying > 0) return
           for (const name of Array.from(arrays.keys())) {
             // Only a change of the array itself (or an ancestor) changes the item list
-            if (isPathRelated(name, event.name) && parsePath(event.name).length <= parsePath(name).length) {
+            if (
+              isPathRelated(name, event.name) &&
+              parsePath(event.name).length <= parsePath(name).length
+            ) {
               resync(name, false)
             }
           }

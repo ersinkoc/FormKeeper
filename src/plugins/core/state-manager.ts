@@ -8,14 +8,7 @@
  * (React `useSyncExternalStore`, Vue refs, Svelte stores) see every change.
  */
 
-import {
-  deepClone,
-  deepGet,
-  setIn,
-  deepEqual,
-  isPlainObject,
-  isUnsafeKey,
-} from '../../utils'
+import { deepClone, deepGet, setIn, deepEqual, isPlainObject, isUnsafeKey } from '../../utils'
 import { batchStateChanges, notifyStateChange } from './shared'
 import type {
   Plugin,
@@ -78,8 +71,7 @@ function dirtyTree(value: any, defaultValue: any): any {
   const isContainer = (v: any): boolean => isPlainObject(v) || Array.isArray(v)
   if (!isContainer(value)) return !deepEqual(value, defaultValue)
 
-  const sameKind =
-    isContainer(defaultValue) && Array.isArray(defaultValue) === Array.isArray(value)
+  const sameKind = isContainer(defaultValue) && Array.isArray(defaultValue) === Array.isArray(value)
   const out: any = Array.isArray(value) ? [] : {}
   const keys = new Set(Object.keys(value))
   if (sameKind) Object.keys(defaultValue).forEach((key) => keys.add(key))
@@ -106,9 +98,9 @@ function hasAnyTrue(obj: any): boolean {
 /**
  * Create state manager plugin
  */
-export function createStateManagerPlugin<
-  TValues extends FieldValues = FieldValues
->(initialValues: TValues): Plugin<TValues> {
+export function createStateManagerPlugin<TValues extends FieldValues = FieldValues>(
+  initialValues: TValues
+): Plugin<TValues> {
   let values: TValues = deepClone(initialValues ?? ({} as TValues))
   let defaultValues: TValues = deepClone(initialValues ?? ({} as TValues))
   let touched: TouchedFields<TValues> = {}
@@ -231,9 +223,7 @@ export function createStateManagerPlugin<
         : undefined
 
       // Determine what values to reset to (deep merge over the defaults)
-      const resetValues: TValues = partial
-        ? mergeDeep(defaultValues, partial)
-        : defaultValues
+      const resetValues: TValues = partial ? mergeDeep(defaultValues, partial) : defaultValues
 
       batchStateChanges(kernel, () => {
         // Reset values

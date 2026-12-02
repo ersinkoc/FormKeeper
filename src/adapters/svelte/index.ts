@@ -6,16 +6,13 @@
 
 import type { Readable } from 'svelte/store'
 import { createForm, type Form } from '../../create-form'
-import type {
-  FormOptions,
-  FieldValues,
-  FormState,
-  ValidationRules,
-} from '../../types'
+import type { FormOptions, FieldValues, FormState, ValidationRules } from '../../types'
 
 /** Svelte's change check: objects and functions always count as changed. */
 function safeNotEqual(a: unknown, b: unknown): boolean {
-  return a !== a ? b === b : a !== b || (a !== null && typeof a === 'object') || typeof a === 'function'
+  return a !== a
+    ? b === b
+    : a !== b || (a !== null && typeof a === 'object') || typeof a === 'function'
 }
 
 /**
@@ -168,11 +165,7 @@ function readField(form: Form<any>, name: string): FieldStoreValue {
  * @param rules - Validation rules
  * @returns Field store
  */
-export function fieldStore(
-  form: Form<any>,
-  name: string,
-  rules?: ValidationRules
-): FieldStore {
+export function fieldStore(form: Form<any>, name: string, rules?: ValidationRules): FieldStore {
   const registration = form.register(name, rules)
 
   const store = readable<FieldStoreValue>(readField(form, name), (set) => {

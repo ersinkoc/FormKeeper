@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 globalThis.window = { addEventListener() {}, removeEventListener() {} }
 
 const { createForm, Kernel } = await import('@oxog/formkeeper')
-const { createAutosavePlugin, createDevToolsPlugin, createSchemaPlugin } = await import('@oxog/formkeeper/plugins')
+const { createAutosavePlugin, createDevToolsPlugin, createSchemaPlugin } =
+  await import('@oxog/formkeeper/plugins')
 const { useForm } = await import('@oxog/formkeeper/vue')
 const { createFormStore } = await import('@oxog/formkeeper/svelte')
 const react = await import('@oxog/formkeeper/react')
@@ -44,7 +45,10 @@ const withPlugins = createForm({
   plugins: [
     createAutosavePlugin({ onSave: () => saved++, debounceMs: 1 }),
     createSchemaPlugin({
-      validator: { validate: (v) => (v.a ? { success: true } : { success: false, errors: { a: 'A required' } }) },
+      validator: {
+        validate: (v) =>
+          v.a ? { success: true } : { success: false, errors: { a: 'A required' } },
+      },
     }),
     createDevToolsPlugin(),
   ],
@@ -60,7 +64,15 @@ assert.equal(globalThis.window.__FORMKEEPER_DEVTOOLS__, withPlugins.getPlugin('d
 const scope = effectScope()
 const vueForm = scope.run(() => useForm({ initialValues: { a: '' }, onSubmit() {} }))
 let kernel
-vueForm.form.registerPlugin({ name: 'probe', version: '1', type: 'optional', install(k) { kernel = k }, uninstall() {} })
+vueForm.form.registerPlugin({
+  name: 'probe',
+  version: '1',
+  type: 'optional',
+  install(k) {
+    kernel = k
+  },
+  uninstall() {},
+})
 assert.ok(kernel instanceof Kernel, 'vue entry uses the Kernel class of the main entry')
 vueForm.setValue('a', 'x')
 assert.equal(vueForm.values.value.a, 'x')

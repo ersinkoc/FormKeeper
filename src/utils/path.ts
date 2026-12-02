@@ -6,8 +6,7 @@
  * so field names can never reach or modify `Object.prototype`.
  */
 
-const hasOwn = (obj: object, key: string): boolean =>
-  Object.prototype.hasOwnProperty.call(obj, key)
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key)
 
 /**
  * Whether a path segment must never be read or written.
@@ -113,11 +112,7 @@ export function deepSet(obj: any, path: string, value: any): void {
     const nextKey = keys[i + 1]!
 
     // Create intermediate object or array if missing or not an own object
-    if (
-      !hasOwn(current, key) ||
-      current[key] === null ||
-      typeof current[key] !== 'object'
-    ) {
+    if (!hasOwn(current, key) || current[key] === null || typeof current[key] !== 'object') {
       // Check if next key is a number to decide between array or object
       current[key] = /^\d+$/.test(nextKey) ? [] : {}
     }
@@ -158,10 +153,7 @@ export function setIn<T>(obj: T, path: string, value: any, numericAsArray = true
       copy[key] = value
     } else {
       const child = hasOwn(copy, key) ? copy[key] : undefined
-      copy[key] = write(
-        child !== null && typeof child === 'object' ? child : undefined,
-        index + 1
-      )
+      copy[key] = write(child !== null && typeof child === 'object' ? child : undefined, index + 1)
     }
     return copy
   }

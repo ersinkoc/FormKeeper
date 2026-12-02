@@ -111,10 +111,10 @@ describe('100% Coverage Tests', () => {
           level1: {
             level2: {
               level3: {
-                field: ''
-              }
-            }
-          }
+                field: '',
+              },
+            },
+          },
         },
         onSubmit: async () => {},
         onError: (errors) => {
@@ -402,8 +402,8 @@ describe('100% Coverage Tests', () => {
         initialValues: {
           address: {
             street: '',
-            city: ''
-          }
+            city: '',
+          },
         },
         onSubmit: async () => {},
         onError: (errors) => {

@@ -23,10 +23,9 @@ function withForm(form: Form<any>, strict = false) {
 describe('React adapter regressions', () => {
   it('useForm keeps working under StrictMode (no destroy on the simulated unmount)', async () => {
     const onSubmit = vi.fn()
-    const { result } = renderHook(
-      () => useForm({ initialValues: { email: '' }, onSubmit }),
-      { wrapper: StrictMode }
-    )
+    const { result } = renderHook(() => useForm({ initialValues: { email: '' }, onSubmit }), {
+      wrapper: StrictMode,
+    })
 
     act(() => {
       result.current.register('email', { required: 'Required' })
@@ -195,7 +194,10 @@ describe('React adapter regressions', () => {
   })
 
   it('useFieldArray keeps ids stable across re-renders', () => {
-    const form = createForm({ initialValues: { items: [{ n: 'a' }, { n: 'b' }] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { items: [{ n: 'a' }, { n: 'b' }] },
+      onSubmit: vi.fn(),
+    })
     const { result, rerender } = renderHook(() => useFieldArray('items'), {
       wrapper: withForm(form),
     })

@@ -95,19 +95,14 @@ export interface Form<TValues extends FieldValues = FieldValues> {
   resetField<TName extends FieldPath<TValues>>(name: TName, options?: ResetOptions): void
 
   // Watch
-  watch<TName extends FieldPath<TValues>>(
-    name: TName,
-    callback: WatchCallback
-  ): Unsubscribe
+  watch<TName extends FieldPath<TValues>>(name: TName, callback: WatchCallback): Unsubscribe
   watch(callback: WatchCallback<TValues>): Unsubscribe
 
   // Focus
   setFocus<TName extends FieldPath<TValues>>(name: TName): void
 
   // Array fields
-  useFieldArray<TName extends FieldPath<TValues>>(
-    name: TName
-  ): FieldArrayReturn<TValues, TName>
+  useFieldArray<TName extends FieldPath<TValues>>(name: TName): FieldArrayReturn<TValues, TName>
 
   // Plugin management
   registerPlugin(plugin: Plugin<TValues>): void
@@ -237,12 +232,12 @@ export function createForm<TValues extends FieldValues = FieldValues>(
     }) as any,
 
     // Focus
-    setFocus: ((name: string) => {
+    setFocus: (name: string) => {
       const element = fieldRegistry.getRef(name)
       if (element && typeof element.focus === 'function') {
         element.focus()
       }
-    }),
+    },
 
     // Array fields
     useFieldArray: arrayFields.useFieldArray.bind(arrayFields) as any,

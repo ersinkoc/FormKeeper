@@ -93,9 +93,9 @@ describe('useForm', () => {
   })
 
   it('should track submitting state', async () => {
-    const onSubmit = vi.fn().mockImplementation(
-      () => new Promise((resolve) => setTimeout(resolve, 100))
-    )
+    const onSubmit = vi
+      .fn()
+      .mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 100)))
 
     const { result } = renderHook(() =>
       useForm({

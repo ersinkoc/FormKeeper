@@ -3,10 +3,7 @@
  * Advanced focus management for forms
  */
 
-import type {
-  Plugin,
-  FieldValues,
-} from '../../types'
+import type { Plugin, FieldValues } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { FieldRegistryAPI } from '../core/field-registry'
 

@@ -271,7 +271,11 @@ describe('persist and devtools edges', () => {
     const replace = createForm<any>({ initialValues: { a: 1, b: 2 }, onSubmit: vi.fn() })
     localStorage.setItem('r', '{"a":3}')
     replace.registerPlugin(
-      createPersistPlugin({ key: 'r', merge: 'replace', deserialize: () => ({ a: 3, b: undefined }) })
+      createPersistPlugin({
+        key: 'r',
+        merge: 'replace',
+        deserialize: () => ({ a: 3, b: undefined }),
+      })
     )
     expect(replace.getValues()).toEqual({ a: 3, b: 2 })
   })

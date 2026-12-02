@@ -23,10 +23,5 @@ export default defineConfig({
   // Exported functions and classes keep their names in the minified build
   keepNames: true,
 
-  external: [
-    'react',
-    'react-dom',
-    'vue',
-    'svelte',
-  ],
+  external: ['react', 'react-dom', 'vue', 'svelte'],
 })

@@ -8,7 +8,12 @@ import { FormProvider } from '@/adapters/react/context'
 import { useField } from '@/adapters/react/use-field'
 import { Controller } from '@/adapters/react/controller'
 import { createForm, type Form } from '@/create-form'
-import { createDevToolsPlugin, createWizardPlugin, type WizardAPI, type DevToolsAPI } from '@/plugins'
+import {
+  createDevToolsPlugin,
+  createWizardPlugin,
+  type WizardAPI,
+  type DevToolsAPI,
+} from '@/plugins'
 
 describe('1.1.1 regressions', () => {
   describe('handleSubmit accepts React FormEvent', () => {
@@ -20,7 +25,10 @@ describe('1.1.1 regressions', () => {
       // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the assignment is what this test checks
       const handler: (e: ReactFormEvent<HTMLFormElement>) => void = form.handleSubmit
       const preventDefault = vi.fn()
-      handler({ preventDefault, stopPropagation: vi.fn() } as unknown as ReactFormEvent<HTMLFormElement>)
+      handler({
+        preventDefault,
+        stopPropagation: vi.fn(),
+      } as unknown as ReactFormEvent<HTMLFormElement>)
       await waitFor(() => expect(onSubmit).toHaveBeenCalled())
       expect(preventDefault).toHaveBeenCalled()
 
@@ -159,7 +167,10 @@ describe('1.1.1 regressions', () => {
     })
 
     it('does not override an existing value', () => {
-      const form = createForm<Record<string, any>>({ initialValues: { nickname: 'set' }, onSubmit: () => {} })
+      const form = createForm<Record<string, any>>({
+        initialValues: { nickname: 'set' },
+        onSubmit: () => {},
+      })
       function Field() {
         useField('nickname', { defaultValue: 'anon' })
         return null

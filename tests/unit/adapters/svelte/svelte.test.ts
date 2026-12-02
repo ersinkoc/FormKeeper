@@ -53,7 +53,10 @@ describe('Svelte adapter', () => {
   })
 
   it('fieldStore setters and form store helpers', () => {
-    const store = createFormStore({ initialValues: { a: '', items: [] as number[] }, onSubmit: vi.fn() })
+    const store = createFormStore({
+      initialValues: { a: '', items: [] as number[] },
+      onSubmit: vi.fn(),
+    })
     const field = fieldStore((store as any).form, 'a')
     field.setValue('x')
     field.setTouched(true)

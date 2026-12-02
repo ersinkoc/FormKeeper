@@ -3,10 +3,7 @@
  * Multi-step form navigation with validation
  */
 
-import type {
-  Plugin,
-  FieldValues,
-} from '../../types'
+import type { Plugin, FieldValues } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from '../core/validation-engine'
 

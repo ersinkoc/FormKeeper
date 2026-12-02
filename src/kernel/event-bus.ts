@@ -3,13 +3,7 @@
  * Central event system for form and plugin communication
  */
 
-import type {
-  EventType,
-  FormEvent,
-  EventHandler,
-  Unsubscribe,
-  FieldValues,
-} from '../types'
+import type { EventType, FormEvent, EventHandler, Unsubscribe, FieldValues } from '../types'
 
 /**
  * Event bus for managing form events
@@ -23,10 +17,7 @@ export class EventBus<TValues extends FieldValues = FieldValues> {
    * @param handler - Handler function
    * @returns Unsubscribe function
    */
-  on<E extends EventType>(
-    eventType: E,
-    handler: EventHandler<E, TValues>
-  ): Unsubscribe {
+  on<E extends EventType>(eventType: E, handler: EventHandler<E, TValues>): Unsubscribe {
     if (!this.listeners.has(eventType)) {
       this.listeners.set(eventType, new Set())
     }
@@ -43,10 +34,7 @@ export class EventBus<TValues extends FieldValues = FieldValues> {
    * @param eventType - Event type to stop listening for
    * @param handler - Handler function to remove
    */
-  off<E extends EventType>(
-    eventType: E,
-    handler: EventHandler<E, TValues>
-  ): void {
+  off<E extends EventType>(eventType: E, handler: EventHandler<E, TValues>): void {
     const handlers = this.listeners.get(eventType)
     if (handlers) {
       handlers.delete(handler as EventHandler<any, TValues>)

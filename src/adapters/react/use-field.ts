@@ -8,10 +8,7 @@ import { useFormContext } from './context'
 import type { Form } from '../../create-form'
 import type { StateManagerAPI } from '../../plugins/core/state-manager'
 import { setIn } from '../../utils/path'
-import type {
-  FieldRegistration,
-  ValidationRules,
-} from '../../types'
+import type { FieldRegistration, ValidationRules } from '../../types'
 
 /**
  * Register a field-level default value: when the field has no value yet, the
@@ -66,10 +63,7 @@ interface FieldSnapshot {
  * @param options - Field options with validation rules
  * @returns Field state and methods
  */
-export function useField(
-  name: string,
-  options?: UseFieldOptions
-): UseFieldReturn {
+export function useField(name: string, options?: UseFieldOptions): UseFieldReturn {
   const form = useFormContext()
 
   // Always register with the latest rules
@@ -91,10 +85,7 @@ export function useField(
 
   // Every state change notifies; the cached snapshot below keeps this
   // component from re-rendering unless its own field changed.
-  const subscribe = useCallback(
-    (callback: () => void) => form.on('state-change', callback),
-    [form]
-  )
+  const subscribe = useCallback((callback: () => void) => form.on('state-change', callback), [form])
 
   const snapshotRef = useRef<FieldSnapshot | null>(null)
 

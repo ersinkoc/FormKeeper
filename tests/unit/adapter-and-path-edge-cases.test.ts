@@ -20,7 +20,10 @@ describe('zodAdapter with minimal safeParse results', () => {
   })
 
   it('validateField walks array elements, ignores unknown paths and defaults the message', () => {
-    const title = { safeParse: (v: unknown) => (v ? { success: true } : { success: false, error: { issues: [] } }) }
+    const title = {
+      safeParse: (v: unknown) =>
+        v ? { success: true } : { success: false, error: { issues: [] } },
+    }
     const schema = { shape: { items: { element: { shape: { title } } } } }
     const adapter = zodAdapter(schema)
     expect(adapter.validateField!('items.0.title', '')).toEqual({
@@ -33,19 +36,24 @@ describe('zodAdapter with minimal safeParse results', () => {
 })
 
 describe('yupAdapter error shapes', () => {
-  const validationError = (extra: Record<string, unknown>) => Object.assign(new Error('top'), { name: 'ValidationError', ...extra })
+  const validationError = (extra: Record<string, unknown>) =>
+    Object.assign(new Error('top'), { name: 'ValidationError', ...extra })
 
   it('maps a single error (no inner list) and path-less errors to root', async () => {
     const single = yupAdapter({
-      validate: () => Promise.reject(validationError({ path: 'a[0].b', message: 'Bad b', inner: [] })),
+      validate: () =>
+        Promise.reject(validationError({ path: 'a[0].b', message: 'Bad b', inner: [] })),
     })
     expect(await single.validate({})).toEqual({ success: false, errors: { 'a.0.b': 'Bad b' } })
 
-    const rootOnly = yupAdapter({ validate: () => Promise.reject(validationError({ message: 'Bad form' })) })
+    const rootOnly = yupAdapter({
+      validate: () => Promise.reject(validationError({ message: 'Bad form' })),
+    })
     expect(await rootOnly.validate({})).toEqual({ success: false, errors: { root: 'Bad form' } })
 
     const innerNoPath = yupAdapter({
-      validate: () => Promise.reject(validationError({ inner: [{ message: 'First' }, { message: 'Second' }] })),
+      validate: () =>
+        Promise.reject(validationError({ inner: [{ message: 'First' }, { message: 'Second' }] })),
     })
     expect(await innerNoPath.validate({})).toEqual({ success: false, errors: { root: 'First' } })
   })
@@ -73,7 +81,11 @@ describe('schema plugin lifecycle', () => {
     const form = createForm({
       initialValues: { a: '' },
       onSubmit: vi.fn(),
-      plugins: [createSchemaPlugin({ validator: { validate: () => ({ success: false, errors: { a: 'A' } }) } })],
+      plugins: [
+        createSchemaPlugin({
+          validator: { validate: () => ({ success: false, errors: { a: 'A' } }) },
+        }),
+      ],
     })
     const api = form.getPlugin<any>('schema')
     form.unregisterPlugin('schema')
@@ -178,7 +190,11 @@ describe('validation engine edge cases', () => {
   })
 
   it('a form validator returning nothing adds no errors', async () => {
-    const form = createForm({ initialValues: { a: '' }, onSubmit: vi.fn(), validate: () => undefined as any })
+    const form = createForm({
+      initialValues: { a: '' },
+      onSubmit: vi.fn(),
+      validate: () => undefined as any,
+    })
     form.register('a')
     expect(await form.validate()).toBe(true)
     expect(form.getErrors()).toEqual({})

@@ -3,11 +3,7 @@
  * Developer tools integration for debugging forms
  */
 
-import type {
-  Plugin,
-  FieldValues,
-  FormEvent,
-} from '../../types'
+import type { Plugin, FieldValues, FormEvent } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { StateManagerAPI } from '../core/state-manager'
 import type { ValidationEngineAPI } from '../core/validation-engine'

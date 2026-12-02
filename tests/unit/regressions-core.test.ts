@@ -2,12 +2,7 @@
  * Regression tests for bugs present in 1.0.2 (each one failed before the fix)
  */
 import { createForm } from '@/create-form'
-import {
-  createAutosavePlugin,
-  createSchemaPlugin,
-  createWizardPlugin,
-  zodAdapter,
-} from '@/plugins'
+import { createAutosavePlugin, createSchemaPlugin, createWizardPlugin, zodAdapter } from '@/plugins'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -200,7 +195,10 @@ describe('error paths', () => {
 
 describe('setValues / reset with nested partial values', () => {
   it('setValues deep-merges plain objects', () => {
-    const form = createForm({ initialValues: { user: { name: 'a', email: 'e' }, tags: ['x'] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { user: { name: 'a', email: 'e' }, tags: ['x'] },
+      onSubmit: vi.fn(),
+    })
     form.setValues({ user: { name: 'b' }, tags: ['y'] })
     expect(form.getValues()).toEqual({ user: { name: 'b', email: 'e' }, tags: ['y'] })
     expect(form.isDirty('user.name')).toBe(true)
@@ -209,7 +207,10 @@ describe('setValues / reset with nested partial values', () => {
   })
 
   it('reset deep-merges over the defaults', () => {
-    const form = createForm({ initialValues: { user: { name: 'a', email: 'e' } }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { user: { name: 'a', email: 'e' } },
+      onSubmit: vi.fn(),
+    })
     form.reset({ user: { name: 'c' } })
     expect(form.getValues()).toEqual({ user: { name: 'c', email: 'e' } })
   })
@@ -466,7 +467,10 @@ describe('plugin hooks', () => {
 
 describe('field arrays stay aligned', () => {
   it('the handle returned by useFieldArray always shows the current fields', () => {
-    const form = createForm({ initialValues: { items: [{ n: 'a' }, { n: 'b' }] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { items: [{ n: 'a' }, { n: 'b' }] },
+      onSubmit: vi.fn(),
+    })
     const arr = form.useFieldArray('items')
     arr.remove(1)
     expect(arr.fields).toHaveLength(1)
@@ -486,7 +490,10 @@ describe('field arrays stay aligned', () => {
   })
 
   it('fields follow reset and external setValue', () => {
-    const form = createForm({ initialValues: { items: [{ n: 'a' }, { n: 'b' }] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { items: [{ n: 'a' }, { n: 'b' }] },
+      onSubmit: vi.fn(),
+    })
     const arr = form.useFieldArray('items')
     arr.remove(0)
     form.reset()
@@ -496,7 +503,10 @@ describe('field arrays stay aligned', () => {
   })
 
   it('errors and touched flags move with their items', () => {
-    const form = createForm({ initialValues: { items: [{ n: '' }, { n: 'x' }, { n: 'y' }] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { items: [{ n: '' }, { n: 'x' }, { n: 'y' }] },
+      onSubmit: vi.fn(),
+    })
     const arr = form.useFieldArray('items')
     form.setError('items.0.n', 'first')
     form.setError('items.2.n', 'third')
@@ -525,7 +535,10 @@ describe('field arrays stay aligned', () => {
   })
 
   it('ids stay stable and unique; primitive items keep their value', () => {
-    const form = createForm({ initialValues: { tags: ['a', 'b'], rows: [{ id: undefined, n: 1 }] }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { tags: ['a', 'b'], rows: [{ id: undefined, n: 1 }] },
+      onSubmit: vi.fn(),
+    })
     const tags = form.useFieldArray('tags')
     expect(tags.fields.map((f) => f.value)).toEqual(['a', 'b'])
     const ids = tags.fields.map((f) => f.id)
@@ -548,7 +561,10 @@ describe('field arrays stay aligned', () => {
   })
 
   it('shouldFocus focuses the new item input', async () => {
-    const form = createForm({ initialValues: { items: [] as Array<{ n: string }> }, onSubmit: vi.fn() })
+    const form = createForm({
+      initialValues: { items: [] as Array<{ n: string }> },
+      onSubmit: vi.fn(),
+    })
     const arr = form.useFieldArray('items')
     arr.append({ n: '' }, { shouldFocus: true })
     const input = document.createElement('input')
@@ -670,7 +686,12 @@ describe('optional plugins', () => {
     await sleep(80)
     expect(errors).not.toHaveBeenCalled()
     expect(saved).toEqual(['first', 'second'])
-    expect(autosave.mock.calls.map((c) => c[0].status)).toEqual(['start', 'success', 'start', 'success'])
+    expect(autosave.mock.calls.map((c) => c[0].status)).toEqual([
+      'start',
+      'success',
+      'start',
+      'success',
+    ])
   })
 
   it('wizard emits step-change (not error) and goToStep respects allowBack', async () => {
