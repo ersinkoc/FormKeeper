@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-02
+
 ### Fixed
 - `reset()` while a submit was still validating did not stop it: the reset values were validated and submitted (`onSubmit` received the defaults). A form `reset()` now cancels a submit that has not reached `onSubmit` yet (no `onSubmit` / `onError` call, no `submit-success` / `submit-error` event). `resetField()` and a `reset()` inside `onSubmit` do not cancel.
 - `reset()` while `validate()` was waiting for an async validator let it publish errors for the discarded values afterwards. Such a `validate()` now resolves `false` and sets no errors.
