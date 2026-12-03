@@ -90,9 +90,9 @@ export function createSubmitHandlerPlugin<
             const raw = stateManager?.getValues() ?? values
             // Submit exactly what was validated (after `beforeValidate` hooks)
             const result = await validationEngine.validateWithValues()
-            // reset() while validating cancels the submit (the `finally`
-            // below clears the submitting state)
-            if (generation !== resetGeneration) return
+            // reset() or destroy() while validating cancels the submit (the
+            // `finally` below clears the submitting state)
+            if (generation !== resetGeneration || kernel !== k) return
             isValid = result.isValid
             values = result.values
             const current = stateManager?.getValues() ?? raw

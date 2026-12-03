@@ -3,7 +3,7 @@
  * Integration with schema validation libraries (Zod, Yup, Joi, etc.)
  */
 
-import { normalizePath, parsePath, setIn } from '../../utils'
+import { isPathRelated, normalizePath, parsePath, setIn } from '../../utils'
 import type { Plugin, FieldValues, Unsubscribe } from '../../types'
 import type { Kernel } from '../../kernel/kernel'
 import type { ValidationEngineAPI } from '../core/validation-engine'
@@ -234,6 +234,8 @@ export function createSchemaPlugin<TValues extends FieldValues>(
   const schemaPaths = new Set<string>()
   const fieldRuns = new Map<string, number>()
   let runSeq = 0
+  // Bumped by a form reset: a validation started before it publishes nothing
+  let resetGeneration = 0
 
   async function runSchema(values: TValues): Promise<Record<string, string>> {
     const result = await options.validator.validate(values)
@@ -245,9 +247,12 @@ export function createSchemaPlugin<TValues extends FieldValues>(
   async function performValidation(): Promise<boolean> {
     if (!validationEngine || !stateManager) return true
 
+    const generation = resetGeneration
     const errors = await runSchema(stateManager.getValues())
     const engine = validationEngine
     if (!engine) return true
+    // The form was reset meanwhile: these errors are about discarded values
+    if (generation !== resetGeneration) return false
 
     // Replace this plugin's previous errors, keep everything else
     schemaPaths.forEach((path) => {
@@ -267,6 +272,7 @@ export function createSchemaPlugin<TValues extends FieldValues>(
 
     const token = ++runSeq
     fieldRuns.set(name, token)
+    const generation = resetGeneration
 
     const values = stateManager.getValues()
     const value = stateManager.getValue(name)
@@ -274,8 +280,11 @@ export function createSchemaPlugin<TValues extends FieldValues>(
       ? await options.validator.validateField(name, value, values)
       : pickField(name, { success: false, errors: await runSchema(values) })
 
-    // A newer validation of this field finished first
-    if (fieldRuns.get(name) !== token || !validationEngine) return result.success
+    // A newer validation of this field finished first, or the values it
+    // validated were discarded by a reset
+    if (fieldRuns.get(name) !== token || generation !== resetGeneration || !validationEngine) {
+      return result.success
+    }
 
     const message = result.success ? undefined : result.errors?.[name]
     if (message) {
@@ -330,6 +339,20 @@ export function createSchemaPlugin<TValues extends FieldValues>(
           })
         )
       }
+
+      // A reset discards the values that running validations are about
+      subscriptions.push(
+        kernel.on('reset', (event) => {
+          if (!event.name) {
+            resetGeneration++
+            return
+          }
+          const name = event.name
+          Array.from(fieldRuns.keys())
+            .filter((field) => isPathRelated(field, name))
+            .forEach((field) => fieldRuns.set(field, ++runSeq))
+        })
+      )
 
       // Validate on submit: part of validate(), so errors block submission
       if (options.validateOnSubmit !== false && validationEngine) {

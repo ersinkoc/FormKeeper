@@ -84,6 +84,9 @@ export function createWizardPlugin<TValues extends FieldValues>(
   let validationEngine: ValidationEngineAPI<TValues> | null = null
   let currentStep = options.initialStep ?? 0
   const completedSteps = new Set<number>()
+  // Bumped by every step change: a next()/goToStep() whose validation was
+  // overtaken by another navigation (or a reset) does not move the wizard
+  let navigation = 0
 
   async function validateCurrentStep(): Promise<boolean> {
     if (!validationEngine) return true
@@ -109,6 +112,7 @@ export function createWizardPlugin<TValues extends FieldValues>(
   }
 
   function emitStepChange(from: number, to: number): void {
+    navigation++
     if (!kernel) return
 
     kernel.emit({
@@ -125,8 +129,9 @@ export function createWizardPlugin<TValues extends FieldValues>(
 
       // Validate current step if required
       if (options.validateOnNext !== false) {
+        const started = navigation
         const isValid = await validateCurrentStep()
-        if (!isValid) return false
+        if (!isValid || started !== navigation) return false
       }
 
       // Mark current step as completed
@@ -164,8 +169,9 @@ export function createWizardPlugin<TValues extends FieldValues>(
 
       // If going forward, validate current step
       if (index > currentStep && options.validateOnNext !== false) {
+        const started = navigation
         const isValid = await validateCurrentStep()
-        if (!isValid) return false
+        if (!isValid || started !== navigation) return false
         completedSteps.add(currentStep)
       }
 
@@ -234,6 +240,7 @@ export function createWizardPlugin<TValues extends FieldValues>(
     },
 
     uninstall() {
+      navigation++
       kernel = null
       validationEngine = null
       currentStep = options.initialStep ?? 0

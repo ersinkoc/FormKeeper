@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `destroy()` while a submit was waiting for an async validator let the submit go on: the destroyed validation engine reported the pending fields as valid, so `onSubmit` was called with values that never passed validation. A `destroy()` now cancels a submit that has not reached `onSubmit` yet (no `onSubmit` / `onError` call).
+- Calling `validate()` again while an earlier `validate()` waited for an async form-level validator (`validate` option, `addFormValidator()`, the schema plugin) let the older run publish its errors last: errors about the earlier values replaced the newer run's result. An older `validate()` now publishes nothing and resolves with the newer run's verdict, like field validations already did.
+- Wizard: `next()` / `goToStep()` moved the wizard even when another navigation happened while the current step was validating. A double click on "Next" advanced two steps and skipped the second step's validation, and a `next()` finishing after `reset()` or `back()` moved away from the step shown (and marked it completed). Such a `next()` / `goToStep()` now resolves `false` and leaves the wizard where it is.
+- Schema plugin: a field (`validateOnBlur` / `validateOnChange`, `validateField()`) or `validate()` schema validation still running at `reset()` / `resetField()` published its errors for the discarded values afterwards. It now publishes nothing (`validate()` resolves `false`).
+
 ## [1.3.1] - 2026-12-02
 
 ### Documentation

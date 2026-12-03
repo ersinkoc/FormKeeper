@@ -69,6 +69,9 @@ export function createValidationEnginePlugin<
   let runSeq = 0
   // Bumped by a form reset: a validate() started before it publishes nothing
   let resetGeneration = 0
+  // Latest validate() run: an older one publishes nothing and reports its verdict
+  let validateSeq = 0
+  let latestValidation: Promise<{ isValid: boolean; values: TValues }> | null = null
   const formValidators = new Set<FormValidateFn<TValues>>()
   // Paths whose error came from a form-level validator in the last validate()
   const formLevelPaths = new Set<string>()
@@ -195,63 +198,73 @@ export function createValidationEnginePlugin<
     return out
   }
 
+  async function runValidation(seq: number): Promise<{ isValid: boolean; values: TValues }> {
+    const rawValues = stateManager?.getValues() ?? ({} as TValues)
+    if (!fieldRegistry || !stateManager) return { isValid: true, values: rawValues }
+
+    const values = kernel ? kernel.pipeHook('beforeValidate', rawValues) : rawValues
+    const generation = resetGeneration
+
+    // Errors produced by form-level validators last time are recomputed
+    batchStateChanges(kernel, () => {
+      formLevelPaths.forEach((path) => api.clearError(path))
+      formLevelPaths.clear()
+    })
+
+    const fieldNames = fieldRegistry.getRegisteredNames()
+    const results = await Promise.all(fieldNames.map((name) => runField(name, values, false)))
+
+    if (generation !== resetGeneration) return { isValid: false, values }
+    if (seq !== validateSeq && latestValidation) return latestValidation
+
+    const formErrors = await runFormValidators(values)
+    // The form was reset meanwhile: these errors are about discarded values
+    if (generation !== resetGeneration) return { isValid: false, values }
+    // A newer validate() started meanwhile: its errors and verdict win
+    if (seq !== validateSeq && latestValidation) return latestValidation
+    batchStateChanges(kernel, () => {
+      for (const [path, message] of formErrors) {
+        // Field-level errors take precedence
+        if (!api.getError(path)) {
+          api.setError(path, message)
+        }
+        formLevelPaths.add(path)
+      }
+    })
+
+    let isValid = results.every((result) => result === true) && formErrors.length === 0
+
+    // Let plugins post-process the errors
+    if (kernel) {
+      const processed = kernel.pipeHook('afterValidate', errors)
+      if (processed !== errors) {
+        errors = processed ?? {}
+        isValid = !hasAnyError(errors)
+        notifyStateChange(kernel)
+      }
+    }
+
+    // Emit validate event
+    kernel?.emit({
+      type: 'validate',
+      errors,
+      isValid,
+      timestamp: Date.now(),
+    })
+
+    return { isValid, values }
+  }
+
   const api: ValidationEngineAPI<TValues> = {
     async validate(): Promise<boolean> {
       return (await api.validateWithValues()).isValid
     },
 
-    async validateWithValues(): Promise<{ isValid: boolean; values: TValues }> {
-      const rawValues = stateManager?.getValues() ?? ({} as TValues)
-      if (!fieldRegistry || !stateManager) return { isValid: true, values: rawValues }
-
-      const values = kernel ? kernel.pipeHook('beforeValidate', rawValues) : rawValues
-      const generation = resetGeneration
-
-      // Errors produced by form-level validators last time are recomputed
-      batchStateChanges(kernel, () => {
-        formLevelPaths.forEach((path) => api.clearError(path))
-        formLevelPaths.clear()
-      })
-
-      const fieldNames = fieldRegistry.getRegisteredNames()
-      const results = await Promise.all(fieldNames.map((name) => runField(name, values, false)))
-
-      if (generation !== resetGeneration) return { isValid: false, values }
-
-      const formErrors = await runFormValidators(values)
-      // The form was reset meanwhile: these errors are about discarded values
-      if (generation !== resetGeneration) return { isValid: false, values }
-      batchStateChanges(kernel, () => {
-        for (const [path, message] of formErrors) {
-          // Field-level errors take precedence
-          if (!api.getError(path)) {
-            api.setError(path, message)
-          }
-          formLevelPaths.add(path)
-        }
-      })
-
-      let isValid = results.every((result) => result === true) && formErrors.length === 0
-
-      // Let plugins post-process the errors
-      if (kernel) {
-        const processed = kernel.pipeHook('afterValidate', errors)
-        if (processed !== errors) {
-          errors = processed ?? {}
-          isValid = !hasAnyError(errors)
-          notifyStateChange(kernel)
-        }
-      }
-
-      // Emit validate event
-      kernel?.emit({
-        type: 'validate',
-        errors,
-        isValid,
-        timestamp: Date.now(),
-      })
-
-      return { isValid, values }
+    validateWithValues(): Promise<{ isValid: boolean; values: TValues }> {
+      const seq = ++validateSeq
+      const run = runValidation(seq)
+      latestValidation = run
+      return run
     },
 
     validateField(name: string): Promise<boolean> {
