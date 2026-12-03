@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-03
+
 ### Fixed
 - `destroy()` while a submit was waiting for an async validator let the submit go on: the destroyed validation engine reported the pending fields as valid, so `onSubmit` was called with values that never passed validation. A `destroy()` now cancels a submit that has not reached `onSubmit` yet (no `onSubmit` / `onError` call).
 - Calling `validate()` again while an earlier `validate()` waited for an async form-level validator (`validate` option, `addFormValidator()`, the schema plugin) let the older run publish its errors last: errors about the earlier values replaced the newer run's result. An older `validate()` now publishes nothing and resolves with the newer run's verdict, like field validations already did.
