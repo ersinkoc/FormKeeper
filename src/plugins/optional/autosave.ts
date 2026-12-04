@@ -62,6 +62,8 @@ export function createAutosavePlugin<TValues extends FieldValues>(
   let saving = false
   // A change arrived while a save was in flight: save again afterwards
   let pendingSave = false
+  // The save currently in flight (settles when it is done, never rejects)
+  let inFlight: Promise<void> | null = null
   let lastSaveTime: number | null = null
   let unsubscribeChange: Unsubscribe | null = null
 
@@ -95,6 +97,9 @@ export function createAutosavePlugin<TValues extends FieldValues>(
     }
 
     const k = kernel
+    let finishSave!: () => void
+    const thisSave = new Promise<void>((resolve) => (finishSave = resolve))
+    inFlight = thisSave
     try {
       saving = true
       pendingSave = false
@@ -113,6 +118,8 @@ export function createAutosavePlugin<TValues extends FieldValues>(
       k.emitError(err, 'autosave')
     } finally {
       saving = false
+      if (inFlight === thisSave) inFlight = null
+      finishSave()
     }
 
     if (pendingSave && enabled && kernel) {
@@ -131,6 +138,11 @@ export function createAutosavePlugin<TValues extends FieldValues>(
     async save(): Promise<void> {
       // Cancel any pending debounced save
       debouncedSave.cancel()
+      // A save in flight holds older values: wait for it, then save the current ones
+      while (inFlight) {
+        await inFlight
+        debouncedSave.cancel()
+      }
       await performSave()
     },
 
@@ -182,6 +194,7 @@ export function createAutosavePlugin<TValues extends FieldValues>(
       stateManager = null
       enabled = false
       saving = false
+      inFlight = null
       pendingSave = false
       lastSaveTime = null
     },
