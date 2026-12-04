@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Errors from event listeners (`form.on(...)`, `watch()` callbacks) and plugin notification hooks (`afterReset`, `afterSubmit`, `onValueChange`, ...) were only logged with `console.error`, bypassing the form's `error` event, and an `async` listener or hook that rejected caused an unhandled promise rejection (which crashes Node by default). Both are now reported through the `error` event (contexts `event:<type>` and `plugin:<name>:<hook>`); an error thrown by an `error` listener itself is logged with a `[FormKeeper]` prefix. Errors from plugin `uninstall()` during `destroy()` also go to the `error` event now.
+- An `async` `onError` option that rejected caused an unhandled promise rejection; it is now reported through the `error` event (context `submit`), like a synchronous throw.
+- Persist plugin: storage and `serialize`/`deserialize` failures were only logged with `console.error`; they now go to the form's `error` event (contexts `persist:save`, `persist:load`, ...).
+
 ## [1.3.4] - 2026-12-04
 
 ### Fixed

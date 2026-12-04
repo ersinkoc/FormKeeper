@@ -79,6 +79,12 @@ export function createPersistPlugin<TValues extends FieldValues>(
 
   let unsubscribeChange: (() => void) | null = null
 
+  /** Storage/serializer failures go to the form's `error` event */
+  function report(error: unknown, context: string): void {
+    if (kernel) kernel.emitError(error, `persist:${context}`)
+    else console.error(`[FormKeeper] persist:${context}:`, error)
+  }
+
   /**
    * Web Storage, or null where it does not exist (SSR, workers) or is
    * blocked (accessing it can throw a SecurityError). Without storage the
@@ -131,7 +137,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
     try {
       return JSON.parse(data) as DeepPartial<TValues>
     } catch (error) {
-      console.error('Failed to parse persisted data:', error)
+      report(error, 'parse')
       return {} as DeepPartial<TValues>
     }
   }
@@ -146,7 +152,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
       const serialized = serialize(values)
       storage.setItem(options.key, serialized)
     } catch (error) {
-      console.error('Failed to persist form data:', error)
+      report(error, 'save')
     }
   }
 
@@ -172,7 +178,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
         stateManager.setValues(values)
       }
     } catch (error) {
-      console.error('Failed to load persisted data:', error)
+      report(error, 'load')
     }
   }
 
@@ -207,7 +213,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
       try {
         getStorage()?.removeItem(options.key)
       } catch (error) {
-        console.error('Failed to clear persisted data:', error)
+        report(error, 'clear')
       }
     },
 
@@ -223,7 +229,7 @@ export function createPersistPlugin<TValues extends FieldValues>(
       try {
         return getStorage()?.getItem(options.key) ?? null
       } catch (error) {
-        console.error('Failed to get persisted data:', error)
+        report(error, 'get')
         return null
       }
     },

@@ -33,8 +33,10 @@ export class Kernel<TValues extends FieldValues = FieldValues> {
    */
   constructor(options: FormOptions<TValues>, corePlugins: Plugin<TValues>[] = []) {
     this.options = options
-    this.eventBus = new EventBus<TValues>()
-    this.pluginRegistry = new PluginRegistry<TValues>(this.eventBus)
+    // Errors from event handlers and plugin hooks go to the `error` event
+    const reportError = (error: unknown, context: string) => this.emitError(error, context)
+    this.eventBus = new EventBus<TValues>(reportError)
+    this.pluginRegistry = new PluginRegistry<TValues>(this.eventBus, reportError)
 
     // Install core plugins first
     corePlugins.forEach((plugin) => this.registerPlugin(plugin))

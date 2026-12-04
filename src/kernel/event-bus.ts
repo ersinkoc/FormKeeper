@@ -5,11 +5,20 @@
 
 import type { EventType, FormEvent, EventHandler, Unsubscribe, FieldValues } from '../types'
 
+/** Receives errors thrown (or rejected) by event handlers */
+export type ErrorReporter = (error: unknown, context: string) => void
+
 /**
  * Event bus for managing form events
  */
 export class EventBus<TValues extends FieldValues = FieldValues> {
   private listeners: Map<EventType, Set<EventHandler<any, TValues>>> = new Map()
+
+  /**
+   * @param reportError - Where handler errors go (the kernel's `error` event).
+   *   Errors from `error` handlers themselves are logged, never re-reported.
+   */
+  constructor(private readonly reportError?: ErrorReporter) {}
 
   /**
    * Subscribe to an event
@@ -56,11 +65,25 @@ export class EventBus<TValues extends FieldValues = FieldValues> {
     // for it (and cannot loop forever).
     Array.from(handlers).forEach((handler) => {
       try {
-        handler(event as any)
+        const result: unknown = handler(event as any)
+        // An async handler's rejection is reported, not left unhandled
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          ;(result as Promise<unknown>).then(undefined, (error: unknown) =>
+            this.handlerFailed(event.type, error)
+          )
+        }
       } catch (error) {
-        console.error(`Error in event handler for ${event.type}:`, error)
+        this.handlerFailed(event.type, error)
       }
     })
+  }
+
+  private handlerFailed(type: EventType, error: unknown): void {
+    if (type === 'error' || !this.reportError) {
+      console.error(`[FormKeeper] Error in event handler for ${type}:`, error)
+      return
+    }
+    this.reportError(error, `event:${type}`)
   }
 
   /**

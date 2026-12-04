@@ -121,7 +121,13 @@ export function createSubmitHandlerPlugin<
 
           // Call error handler
           if (options.onError) {
-            options.onError(errors)
+            const result: unknown = options.onError(errors)
+            // An async onError's rejection is reported like a sync throw
+            if (result && typeof (result as Promise<unknown>).then === 'function') {
+              ;(result as Promise<unknown>).then(undefined, (error: unknown) =>
+                k.emitError(error, 'submit')
+              )
+            }
           }
 
           // Reset submitting state BEFORE emitting event so React gets the correct state

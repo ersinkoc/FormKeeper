@@ -118,6 +118,8 @@ emailInput.addEventListener('blur', onBlur)
 document.querySelector('form')!.addEventListener('submit', form.handleSubmit)
 ```
 
+Errors thrown (or rejected) by your callbacks (`onSubmit`, `onError`, validators, `watch` and `on` listeners, plugin hooks) never reject `submit()`; they are reported through the form's `error` event (`form.on('error', ({ error, context }) => ...)`) and logged with `console.error` when no `error` listener is registered.
+
 ## 📊 Comparison
 
 | Feature | FormKeeper | react-hook-form | Formik |

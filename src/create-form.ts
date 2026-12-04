@@ -200,7 +200,8 @@ export function createForm<TValues extends FieldValues = FieldValues>(
           if (values === prev) return
           const before = prev
           prev = values
-          nameOrCallback(values, before)
+          // Returned so the event bus can report an async callback's rejection
+          return nameOrCallback(values, before)
         }
         const offChange = kernel.on('change', handler)
         const offReset = kernel.on('reset', handler)
@@ -219,10 +220,11 @@ export function createForm<TValues extends FieldValues = FieldValues>(
         if (eventName !== name && Object.is(value, prev)) return
         const before = prev
         prev = value
-        callback(value, before)
+        // Returned so the event bus can report an async callback's rejection
+        return callback(value, before)
       }
       const offChange = kernel.on('change', (event) => {
-        if (isPathRelated(event.name, name)) handler(event.name)
+        if (isPathRelated(event.name, name)) return handler(event.name)
       })
       const offReset = kernel.on('reset', () => handler())
       return () => {

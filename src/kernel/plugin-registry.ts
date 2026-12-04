@@ -4,7 +4,7 @@
  */
 
 import type { Plugin, PluginHooks, PluginInfo, FieldValues, Unsubscribe } from '../types'
-import type { EventBus } from './event-bus'
+import type { EventBus, ErrorReporter } from './event-bus'
 
 type HookName = keyof PluginHooks<any>
 
@@ -16,8 +16,16 @@ export class PluginRegistry<TValues extends FieldValues = FieldValues> {
   private subscriptions: Map<string, Unsubscribe[]> = new Map()
   private eventBus: EventBus<TValues>
 
-  constructor(eventBus: EventBus<TValues>) {
+  private reportError: ErrorReporter
+
+  /**
+   * @param reportError - Where errors from `uninstall()` and notification
+   *   hooks go (the kernel's `error` event)
+   */
+  constructor(eventBus: EventBus<TValues>, reportError?: ErrorReporter) {
     this.eventBus = eventBus
+    this.reportError =
+      reportError ?? ((error, context) => console.error(`[FormKeeper] ${context}:`, error))
   }
 
   /**
@@ -57,11 +65,11 @@ export class PluginRegistry<TValues extends FieldValues = FieldValues> {
         const result = plugin.uninstall()
         if (result && typeof result.catch === 'function') {
           result.catch((error) => {
-            console.error(`Error uninstalling plugin "${plugin.name}":`, error)
+            this.reportError(error, `plugin:${plugin.name}:uninstall`)
           })
         }
       } catch (error) {
-        console.error(`Error uninstalling plugin "${plugin.name}":`, error)
+        this.reportError(error, `plugin:${plugin.name}:uninstall`)
       }
       this.unregister(plugin.name)
     })
@@ -114,10 +122,17 @@ export class PluginRegistry<TValues extends FieldValues = FieldValues> {
     for (const plugin of Array.from(this.plugins.values())) {
       const hook = plugin.hooks?.[name] as ((...a: unknown[]) => unknown) | undefined
       if (typeof hook !== 'function') continue
+      const context = `plugin:${plugin.name}:${String(name)}`
       try {
-        hook(...args)
+        const result: unknown = hook(...args)
+        // An async hook's rejection is reported, not left unhandled
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          ;(result as Promise<unknown>).then(undefined, (error: unknown) =>
+            this.reportError(error, context)
+          )
+        }
       } catch (error) {
-        console.error(`Error in "${String(name)}" hook of plugin "${plugin.name}":`, error)
+        this.reportError(error, context)
       }
     }
   }
@@ -136,7 +151,7 @@ export class PluginRegistry<TValues extends FieldValues = FieldValues> {
     if (hooks.onValueChange) {
       subs.push(
         this.eventBus.on('change', (event) => {
-          hooks.onValueChange!(event.name, event.value, event.prevValue)
+          return hooks.onValueChange!(event.name, event.value, event.prevValue)
         })
       )
     }
@@ -145,7 +160,7 @@ export class PluginRegistry<TValues extends FieldValues = FieldValues> {
     if (hooks.onStateChange) {
       subs.push(
         this.eventBus.on('state-change', (event) => {
-          hooks.onStateChange!(event.state)
+          return hooks.onStateChange!(event.state)
         })
       )
     }
