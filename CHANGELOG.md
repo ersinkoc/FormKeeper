@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-04
+
 ### Fixed
 - Autosave: `save()` called while an earlier save was still running resolved at once without saving; the newer values were only saved later by the debounced autosave, which `destroy()` / unregistering the plugin cancels. So `await autosave.save()` before leaving a page could lose the latest changes. `save()` now waits for the running save and then saves the current values.
 
