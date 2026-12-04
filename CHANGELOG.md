@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-04
+
 ### Fixed
 - Schema plugin (`zodAdapter`, `yupAdapter`, `joiAdapter`, custom validators): a field named like an `Object.prototype` member (`constructor`, `toString`, `valueOf`, ...) lost its schema error (only a generic `root` error remained when it was the only one), its error was never cleared by a later `validate()`, and validating such a field reported it invalid whenever another field had an error. Error lookups now use own keys only.
 - Autosave: a `shouldSave` callback that threw during a debounced autosave caused an unhandled promise rejection (which crashes Node by default) instead of being reported. It is now reported through the form's `error` event (context `autosave`), like a failed `onSave`.
