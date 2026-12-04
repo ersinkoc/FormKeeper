@@ -70,8 +70,14 @@ export function createAutosavePlugin<TValues extends FieldValues>(
   const debounceMs = options.debounceMs ?? 1000
 
   // Debounced save function
+  // Nobody awaits a debounced save: report a throwing `shouldSave` (or other
+  // failure before the save) instead of leaving an unhandled rejection
   const debouncedSave = debounce(async () => {
-    await performSave()
+    try {
+      await performSave()
+    } catch (error) {
+      kernel?.emitError(error, 'autosave')
+    }
   }, debounceMs)
 
   async function performSave(): Promise<void> {

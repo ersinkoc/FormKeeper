@@ -41,15 +41,23 @@ function issuePath(path: ReadonlyArray<string | number> | undefined): string {
   return joined || 'root'
 }
 
+/**
+ * The message an errors object holds for `path` as an own key: a field named
+ * `constructor` or `toString` must not find `Object.prototype` members.
+ */
+function errorAt(errors: Record<string, string> | undefined, path: string): string | undefined {
+  return errors && Object.prototype.hasOwnProperty.call(errors, path) ? errors[path] : undefined
+}
+
 /** Keep the first message per path (libraries report the most relevant first) */
 function addError(errors: Record<string, string>, path: string, message: string): void {
-  if (!(path in errors)) errors[path] = message
+  if (!Object.prototype.hasOwnProperty.call(errors, path)) errors[path] = message
 }
 
 /** Pick the errors of one field from a full validation result */
 function pickField(name: string, result: SchemaValidationResult): SchemaValidationResult {
   const key = normalizePath(name)
-  const message = result.errors?.[key]
+  const message = errorAt(result.errors, key)
   return message ? { success: false, errors: { [name]: message } } : { success: true }
 }
 
@@ -256,7 +264,7 @@ export function createSchemaPlugin<TValues extends FieldValues>(
 
     // Replace this plugin's previous errors, keep everything else
     schemaPaths.forEach((path) => {
-      if (!(path in errors)) engine.clearError(path)
+      if (!Object.prototype.hasOwnProperty.call(errors, path)) engine.clearError(path)
     })
     schemaPaths.clear()
     for (const [field, message] of Object.entries(errors)) {
@@ -286,7 +294,7 @@ export function createSchemaPlugin<TValues extends FieldValues>(
       return result.success
     }
 
-    const message = result.success ? undefined : result.errors?.[name]
+    const message = result.success ? undefined : errorAt(result.errors, name)
     if (message) {
       validationEngine.setError(name, message)
       schemaPaths.add(normalizePath(name))
